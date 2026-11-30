@@ -146,6 +146,110 @@ void main() {
     });
   });
 
+  group('background play', () {
+    void goAway() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void comeBack() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    test('with backgroundPlay the clock goes on in the background while a story plays', () {
+      fakeAsync((async) {
+        final run = newRun(setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+        run.session.startStory(story('a'));
+        run.isPlaying = true;
+        var notified = 0;
+        run.addListener(() => notified++);
+        goAway();
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, const Duration(seconds: 30));
+        expect(run.session.currentPlayed, const Duration(seconds: 30));
+        expect(notified, 30, reason: 'screens still hear every tick (no frames needed)');
+        run.isPlaying = false;
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, const Duration(seconds: 30), reason: 'paused in the background: the clock stands');
+        run.dispose();
+      });
+    });
+
+    test('without backgroundPlay the clock stands in the background even if isPlaying', () {
+      fakeAsync((async) {
+        final run = newRun(setup: const StorySetup(mode: StoryViewMode.watch));
+        expect(run.setup.backgroundPlay, isFalse);
+        run.isPlaying = true;
+        goAway();
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, Duration.zero);
+        run.dispose();
+      });
+    });
+
+    test('the 10-minute expiry does not count time spent playing in the background', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      run.session.startStory(story('a'));
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 30));
+      comeBack();
+      expect(run.expired, isFalse);
+      run.dispose();
+    });
+
+    test('the expiry counts from when background playback stopped', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      run.session.startStory(story('a'));
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 30));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 9));
+      comeBack();
+      expect(run.expired, isFalse);
+
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 5));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 10));
+      comeBack();
+      expect(run.expired, isTrue);
+      run.dispose();
+    });
+
+    test('playing again in the background forgives the pause so far', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      goAway();
+      now = now.add(const Duration(minutes: 8));
+      run.isPlaying = true;
+      now = now.add(const Duration(minutes: 8));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 8));
+      comeBack();
+      expect(run.expired, isFalse);
+      run.dispose();
+    });
+
+    test('without backgroundPlay a story playing does not stop the expiry', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(setup: const StorySetup(backgroundPlay: false), now: () => now);
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 10));
+      comeBack();
+      expect(run.expired, isTrue);
+      run.dispose();
+    });
+  });
+
   group('pickable', () {
     test('visible stories of the chosen topics', () {
       final run = StoryRun(

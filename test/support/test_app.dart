@@ -6,6 +6,7 @@ import 'package:xoai_castle/app/animation_flags.dart';
 import 'package:xoai_castle/app/providers.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
+import 'package:xoai_castle/core/playback/background_playback.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/progress/item_stats_store.dart';
@@ -42,6 +43,7 @@ Widget testApp({
   ConnectivityProbe? connectivity,
   ScreenAwake? screenAwake,
   OEmbedClient? oembed,
+  BackgroundPlayback? backgroundPlayback,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -72,6 +74,7 @@ Widget testApp({
       connectivityProbeProvider.overrideWithValue(connectivity ?? FakeConnectivityProbe()),
       screenAwakeProvider.overrideWithValue(screenAwake ?? FakeScreenAwake()),
       oembedClientProvider.overrideWithValue(oembed ?? FakeOEmbedClient()),
+      backgroundPlaybackProvider.overrideWithValue(backgroundPlayback ?? FakeBackgroundPlayback()),
       animationsEnabledProvider.overrideWithValue(animations),
       snowfallEnabledProvider.overrideWithValue(animations),
     ],

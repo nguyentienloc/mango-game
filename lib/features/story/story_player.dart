@@ -31,4 +31,6 @@ abstract interface class StoryPlayerController {
   void dispose();
 }
 
-typedef StoryPlayerFactory = StoryPlayerController Function({required bool controls});
+/// With [backgroundPlay] the player keeps playing when the page is hidden (screen
+/// off / app in the background) instead of letting YouTube pause it.
+typedef StoryPlayerFactory = StoryPlayerController Function({required bool controls, bool backgroundPlay});

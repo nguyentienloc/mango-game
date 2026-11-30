@@ -85,6 +85,35 @@ void main() {
       expect(s.mode, StoryViewMode.listen);
     });
 
+    group('backgroundPlay', () {
+      test('defaults to on for listen only and off for video', () {
+        expect(const StorySetup().backgroundPlay, isTrue);
+        expect(const StorySetup(mode: StoryViewMode.watch).backgroundPlay, isFalse);
+        expect(const StorySetup(mode: StoryViewMode.watch, backgroundPlay: true).backgroundPlay, isTrue);
+        expect(const StorySetup(backgroundPlay: false).backgroundPlay, isFalse);
+      });
+
+      test('round-trips and takes part in equality', () {
+        for (final s in const [
+          StorySetup(backgroundPlay: false),
+          StorySetup(mode: StoryViewMode.watch, backgroundPlay: true),
+          StorySetup(mode: StoryViewMode.watch),
+        ]) {
+          expect(StorySetup.fromJson(s.toJson()), s);
+        }
+        expect(const StorySetup().toJson()['backgroundPlay'], isTrue);
+        expect(const StorySetup() == const StorySetup(backgroundPlay: false), isFalse);
+        expect(const StorySetup().hashCode, const StorySetup(backgroundPlay: true).hashCode);
+      });
+
+      test('an older setup without the field follows its mode; a bad value too', () {
+        expect(StorySetup.fromJson({'mode': 'listen'}).backgroundPlay, isTrue);
+        expect(StorySetup.fromJson({'mode': 'watch'}).backgroundPlay, isFalse);
+        expect(StorySetup.fromJson({'mode': 'watch', 'backgroundPlay': 'yes'}).backgroundPlay, isFalse);
+        expect(StorySetup.fromJson({'mode': 'watch', 'backgroundPlay': true}).backgroundPlay, isTrue);
+      });
+    });
+
     test('values outside the option lists fall back to defaults', () {
       expect(StorySetup.fromJson({'limit': {'kind': 'count', 'stories': 9}}).limit, const CountLimit(2));
       expect(StorySetup.fromJson({'limit': {'kind': 'count', 'stories': 0}}).limit, const CountLimit(2));
