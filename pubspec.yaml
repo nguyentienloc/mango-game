@@ -48,6 +48,8 @@ dependencies:
   youtube_player_iframe: ^6.0.2
   wakelock_plus: ^1.8.2
   meta: ^1.19.0
+  # Fakeable time for the story clock (fake_async / testWidgets drive it).
+  clock: ^1.1.2
 
 dev_dependencies:
   flutter_test:

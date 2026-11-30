@@ -146,4 +146,12 @@ void main() {
       expect(js, contains(part));
     }
   });
+
+  test('the "already patched" mark is on the document, so a reused window with a new document is patched again', () {
+    const js = pageVisibilityOverrideJs;
+    expect(js, contains('if (!d || d.__xoaiAlwaysVisible) return;'));
+    expect(js, contains('d.__xoaiAlwaysVisible = true;'));
+    expect(js, isNot(contains('w.__xoaiAlwaysVisible')));
+    expect(js, contains('w.__xoaiStopHide || (w.__xoaiStopHide = function'), reason: 'one listener per window, no doubles');
+  });
 }

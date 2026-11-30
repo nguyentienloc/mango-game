@@ -25,7 +25,10 @@ import 'story_run.dart';
 /// it stays visible, and a foreground service ([BackgroundPlayback]) runs from
 /// the moment the screen opens until the story is paused, ends or is left. It is
 /// started while the app is still in front (Android 12+ does not let an app in
-/// the background start one) and kept through loading/buffering. All limits are
+/// the background start one) and kept through loading/buffering — the session
+/// clock runs through buffering in the background too — but a story stuck
+/// loading for [backgroundStallCap] in the background is paused and the service
+/// stopped (then the 10-minute expiry applies). All limits are
 /// checked from the session clock's timer ticks and the fade uses timers, so
 /// they work without frames (none run in the background); a story ended in the
 /// background pops back to the grid, which shows the end screen once back in front.
@@ -42,6 +45,10 @@ class StoryPlayerScreen extends ConsumerStatefulWidget {
 
   /// Time + finish: a story paused this long after the time is up ends the session.
   static const pausedAfterLimitCap = Duration(seconds: 30);
+
+  /// Background play: a story stuck loading/buffering in the background this
+  /// long is paused and the foreground service stopped (no wake lock for nothing).
+  static const backgroundStallCap = Duration(minutes: 2);
 
   @override
   ConsumerState<StoryPlayerScreen> createState() => _StoryPlayerScreenState();
@@ -73,6 +80,9 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   /// The foreground service was asked to run (and not to stop since).
   bool _serviceOn = false;
 
+  /// Paused after loading too long in the background, until ▶ or it plays.
+  bool _stalled = false;
+
   StoryRun get _run => widget.run;
 
   bool get _backgroundPlay => _run.setup.backgroundPlay;
@@ -100,6 +110,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       },
       onShow: () => _hidden = false,
     );
+    _run.isLoading = true;
     _syncService();
     unawaited(_start());
   }
@@ -130,9 +141,11 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     super.dispose();
   }
 
-  /// Whether the video plays: for the session clock, and the snow stops meanwhile.
-  void _setPlaying(bool playing) {
+  /// Whether the video plays (or loads/buffers): for the session clock, and the
+  /// snow stops while it plays.
+  void _setPlaying(bool playing, {bool loading = false}) {
     _run.isPlaying = playing;
+    _run.isLoading = loading;
     _snowPaused.value = playing;
   }
 
@@ -141,7 +154,10 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   /// after this screen has ended the story.
   void _syncService() {
     final want =
-        _backgroundPlay && !_leaving && (_state == StoryPlayerState.loading || _state == StoryPlayerState.playing);
+        _backgroundPlay &&
+        !_leaving &&
+        !_stalled &&
+        (_state == StoryPlayerState.loading || _state == StoryPlayerState.playing);
     if (want == _serviceOn) return;
     _serviceOn = want;
     unawaited(want ? _background.start(title: widget.story.title) : _background.stop());
@@ -154,7 +170,8 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       unawaited(_player.pause());
       return;
     }
-    _setPlaying(s == StoryPlayerState.playing);
+    if (s == StoryPlayerState.playing) _stalled = false;
+    _setPlaying(s == StoryPlayerState.playing, loading: s == StoryPlayerState.loading && !_stalled);
     if (s == StoryPlayerState.playing && _duration == null) unawaited(_readDuration());
     setState(() => _state = s);
     _syncService();
@@ -190,6 +207,8 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       unawaited(_stopForTime(fade: false));
     } else if (session.mustStopPlayback || _pausedAfterLimit >= StoryPlayerScreen.pausedAfterLimitCap) {
       unawaited(_stopForTime());
+    } else if (!_stalled && _run.loadingInBackground >= StoryPlayerScreen.backgroundStallCap) {
+      _stall();
     }
   }
 
@@ -266,8 +285,18 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     if (_state == StoryPlayerState.playing) {
       unawaited(_player.pause());
     } else {
+      _stalled = false;
       unawaited(_player.play());
     }
+  }
+
+  /// Stuck loading/buffering in the background for [StoryPlayerScreen.backgroundStallCap]:
+  /// pause, stop the clock and the service. Back in front ▶ tries again.
+  void _stall() {
+    _stalled = true;
+    unawaited(_player.pause());
+    _setPlaying(false);
+    _syncService();
   }
 
   @override

@@ -252,13 +252,25 @@ void main() {
     expect(find.text('Chưa có truyện. Vào khu bố mẹ → Truyện để thêm.'), findsOneWidget);
   });
 
-  testWidgets('fits a 360x640 phone', (tester) async {
+  testWidgets('fits a 360x640 phone, with a story in every topic', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await pumpSetup(tester, store: MemoryStoryStore());
+    await pumpSetup(
+      tester,
+      store: MemoryStoryStore(),
+      bundled: [
+        for (final (i, t) in StoryTopic.values.indexed)
+          Story(videoId: '$i'.padRight(11, 'z'), title: t.label, topic: t, duration: const Duration(minutes: 5)),
+      ],
+    );
+    for (final t in StoryTopic.values) {
+      expect(_chip(t.label), findsOneWidget);
+    }
     await tester.tap(find.text('Thời gian'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await scrollTo(tester, find.byKey(const Key('story-background')));
     expect(tester.takeException(), isNull);
     await scrollTo(tester, _start);
     expect(tester.getRect(_start).bottom, lessThanOrEqualTo(640));

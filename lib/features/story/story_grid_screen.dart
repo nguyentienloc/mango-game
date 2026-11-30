@@ -224,17 +224,20 @@ class _StoryCard extends StatelessWidget {
   final Story story;
   final VoidCallback onTap;
 
-  static const _topicColors = {
-    StoryTopic.fairyVi: Color(0xFFFFCC80),
-    StoryTopic.princess: Color(0xFFB3E5FC),
-    StoryTopic.english: Color(0xFFC5E1A5),
-    StoryTopic.other: Color(0xFFE1BEE7),
+  /// Behind the 📖 while the thumbnail is missing. Exhaustive: a new topic must get a colour.
+  static Color _topicColor(StoryTopic t) => switch (t) {
+    StoryTopic.fairyVi => const Color(0xFFFFCC80),
+    StoryTopic.princess => const Color(0xFFB3E5FC),
+    StoryTopic.english => const Color(0xFFC5E1A5),
+    StoryTopic.labrador => const Color(0xFF90CAF9),
+    StoryTopic.fairyWorld => const Color(0xFFF8BBD0),
+    StoryTopic.other => const Color(0xFFE1BEE7),
   };
 
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
-      color: _topicColors[story.topic]!,
+      color: _topicColor(story.topic),
       child: const Center(child: Text('📖', style: TextStyle(fontSize: 36))),
     );
     return GestureDetector(

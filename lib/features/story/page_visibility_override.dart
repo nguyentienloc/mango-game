@@ -16,27 +16,33 @@
 /// on the window stops `visibilitychange` / `webkitvisibilitychange` /
 /// `pagehide` / window `blur` before any listener on the document (the capture
 /// on window runs first) or a later window listener sees them. Element events
-/// (e.g. an input's blur) pass. Running it again is harmless.
+/// (e.g. an input's blur) pass. Running it again is harmless: the "done" mark
+/// is on the document, so a window reused for a new document is patched again.
 const pageVisibilityOverrideJs = r'''
 (function () {
   var types = ['visibilitychange', 'webkitvisibilitychange', 'pagehide', 'blur'];
   function patch(w) {
     try {
-      if (!w || w.__xoaiAlwaysVisible) return;
+      if (!w) return;
       var d = w.document;
+      // Keyed on the document: a window can be reused for a new document
+      // (the iframe's about:blank → same-origin /embed/ page), which must be patched again.
+      if (!d || d.__xoaiAlwaysVisible) return;
       var props = { hidden: false, webkitHidden: false, visibilityState: 'visible', webkitVisibilityState: 'visible' };
       Object.keys(props).forEach(function (k) {
         var v = props[k];
         Object.defineProperty(d, k, { configurable: true, get: function () { return v; } });
       });
       d.hasFocus = function () { return true; };
-      var stop = function (e) {
+      // One listener function per window: re-adding it never doubles up, and it
+      // is added again if the new document's window lost its listeners.
+      var stop = w.__xoaiStopHide || (w.__xoaiStopHide = function (e) {
         var t = e.target;
         if (t && t.nodeType === 1) return;
         e.stopImmediatePropagation();
-      };
+      });
       types.forEach(function (t) { w.addEventListener(t, stop, true); });
-      w.__xoaiAlwaysVisible = true;
+      d.__xoaiAlwaysVisible = true;
     } catch (e) {}
   }
   function patchFrames() {
