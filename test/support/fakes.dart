@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
+import 'package:xoai_castle/core/playback/background_playback.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/progress/item_stat.dart';
@@ -229,9 +230,10 @@ class FakeSpeechRecognizer implements SpeechRecognizer {
 /// Scriptable video player. [emit] plays the part of YouTube; [play]/[pause]
 /// answer with the matching state once a video is loaded, like the real one.
 class FakeStoryPlayer implements StoryPlayerController {
-  FakeStoryPlayer({this.controls = false});
+  FakeStoryPlayer({this.controls = false, this.backgroundPlay = false});
 
   final bool controls;
+  final bool backgroundPlay;
   final _states = StreamController<StoryPlayerState>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final loaded = <String>[];
@@ -298,8 +300,8 @@ class FakeStoryPlayers {
 
   FakeStoryPlayer get last => players.last;
 
-  StoryPlayerController create({required bool controls}) {
-    final p = FakeStoryPlayer(controls: controls);
+  StoryPlayerController create({required bool controls, bool backgroundPlay = false}) {
+    final p = FakeStoryPlayer(controls: controls, backgroundPlay: backgroundPlay);
     players.add(p);
     return p;
   }
@@ -330,6 +332,36 @@ class FakeScreenAwake implements ScreenAwake {
 
   @override
   Future<void> disable() async => on = false;
+}
+
+/// Records what the story screens ask of the foreground service.
+class FakeBackgroundPlayback implements BackgroundPlayback {
+  FakeBackgroundPlayback({this.grant = true});
+
+  /// What [requestNotificationPermission] answers.
+  bool grant;
+  bool running = false;
+  final starts = <String>[];
+  int stops = 0;
+  int permissionRequests = 0;
+
+  @override
+  Future<void> start({required String title}) async {
+    starts.add(title);
+    running = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    running = false;
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    permissionRequests++;
+    return grant;
+  }
 }
 
 /// Answers every oEmbed lookup with [result] (no network).

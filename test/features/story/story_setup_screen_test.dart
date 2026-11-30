@@ -40,12 +40,18 @@ void main() {
     content = await ContentRepository(FileContentSource('content')).load();
   });
 
-  Future<void> pumpSetup(WidgetTester tester, {required MemoryStoryStore store, List<Story> bundled = _stories}) async {
+  Future<void> pumpSetup(
+    WidgetTester tester, {
+    required MemoryStoryStore store,
+    List<Story> bundled = _stories,
+    FakeBackgroundPlayback? background,
+  }) async {
     await tester.pumpWidget(
       testApp(
         content: withStories(content, bundled),
         tts: FakeTts(),
         stories: store,
+        backgroundPlayback: background,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -163,6 +169,72 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  group('🔒 keep playing with the screen off', () {
+    final background = find.byKey(const Key('story-background'));
+
+    bool switchOn(WidgetTester tester) => tester.widget<SwitchListTile>(background).value;
+
+    Future<void> start(WidgetTester tester) async {
+      await scrollTo(tester, _start);
+      await tester.tap(_start);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    testWidgets('on by default for listen only; turned off it is saved and no permission is asked', (tester) async {
+      final store = MemoryStoryStore();
+      final bg = FakeBackgroundPlayback();
+      await pumpSetup(tester, store: store, background: bg);
+      await scrollTo(tester, background);
+      expect(find.text('🔒 Vẫn phát khi tắt màn hình'), findsOneWidget);
+      expect(switchOn(tester), isTrue);
+      await tester.tap(background);
+      await tester.pumpAndSettle();
+      expect(switchOn(tester), isFalse);
+      await start(tester);
+      expect((await store.lastSetup()).backgroundPlay, isFalse);
+      expect(bg.permissionRequests, 0);
+      expect(find.byType(StoryGridScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('switching the mode sets the switch to that mode\'s default; it can still be flipped', (tester) async {
+      final store = MemoryStoryStore();
+      await pumpSetup(tester, store: store);
+      await scrollTo(tester, find.text('🎬 Xem video'));
+      await tester.tap(find.text('🎬 Xem video'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, background);
+      expect(switchOn(tester), isFalse);
+      await tester.tap(background);
+      await tester.pumpAndSettle();
+      expect(switchOn(tester), isTrue);
+      await start(tester);
+      expect(await store.lastSetup(), const StorySetup(mode: StoryViewMode.watch, backgroundPlay: true));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('loads the saved choice', (tester) async {
+      final store = MemoryStoryStore();
+      await store.saveSetup(const StorySetup(backgroundPlay: false));
+      await pumpSetup(tester, store: store);
+      await scrollTo(tester, background);
+      expect(switchOn(tester), isFalse);
+    });
+
+    testWidgets('Bắt đầu with it on asks for the notification permission; a refusal still starts', (tester) async {
+      final store = MemoryStoryStore();
+      final bg = FakeBackgroundPlayback(grant: false);
+      await pumpSetup(tester, store: store, background: bg);
+      await start(tester);
+      expect(bg.permissionRequests, 1);
+      expect((await store.lastSetup()).backgroundPlay, isTrue);
+      expect(find.byType(StoryGridScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('an empty library says how to add stories and Bắt đầu is off', (tester) async {
     final store = MemoryStoryStore();
     await pumpSetup(tester, store: store, bundled: const []);
@@ -180,13 +252,25 @@ void main() {
     expect(find.text('Chưa có truyện. Vào khu bố mẹ → Truyện để thêm.'), findsOneWidget);
   });
 
-  testWidgets('fits a 360x640 phone', (tester) async {
+  testWidgets('fits a 360x640 phone, with a story in every topic', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await pumpSetup(tester, store: MemoryStoryStore());
+    await pumpSetup(
+      tester,
+      store: MemoryStoryStore(),
+      bundled: [
+        for (final (i, t) in StoryTopic.values.indexed)
+          Story(videoId: '$i'.padRight(11, 'z'), title: t.label, topic: t, duration: const Duration(minutes: 5)),
+      ],
+    );
+    for (final t in StoryTopic.values) {
+      expect(_chip(t.label), findsOneWidget);
+    }
     await tester.tap(find.text('Thời gian'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await scrollTo(tester, find.byKey(const Key('story-background')));
     expect(tester.takeException(), isNull);
     await scrollTo(tester, _start);
     expect(tester.getRect(_start).bottom, lessThanOrEqualTo(640));

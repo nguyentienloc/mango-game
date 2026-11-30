@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:youtube_player_iframe/webview.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import 'page_visibility_override.dart';
 import 'story_player.dart';
 import 'youtube_state_mapping.dart';
 
@@ -19,8 +20,13 @@ import 'youtube_state_mapping.dart';
 /// `YoutubePlayer`, which on Android/iOS draws the video in an OverlayPortal above
 /// the whole route — the screen's own covers (listen mode, touch shield) could not
 /// sit on top of it.
+///
+/// With [backgroundPlay] the page gets [pageVisibilityOverrideJs] once the page
+/// is loaded and again after each video load, so YouTube keeps playing while the
+/// WebView is hidden. (webview_flutter_android never calls `WebView.onPause()` /
+/// `pauseTimers()` itself, so nothing else pauses the page.)
 class YoutubeStoryPlayer implements StoryPlayerController {
-  YoutubeStoryPlayer({required bool controls})
+  YoutubeStoryPlayer({required bool controls, this.backgroundPlay = false})
     : _controller = YoutubePlayerController(
         params: YoutubePlayerParams(
           showControls: controls,
@@ -49,13 +55,19 @@ class YoutubeStoryPlayer implements StoryPlayerController {
     );
     unawaited(_controller.webViewController.setBackgroundColor(Colors.black));
     _sub = _controller.listen(_onValue);
-    _ready = _controller.initWithParams(params: _controller.params).catchError((Object e) {
-      debugPrint('Story player init failed: $e');
-      _fail();
-    });
+    _ready = _controller
+        .initWithParams(params: _controller.params)
+        .then((_) => _keepVisible())
+        .catchError((Object e) {
+          debugPrint('Story player init failed: $e');
+          _fail();
+        });
   }
 
   static const loadTimeout = Duration(seconds: 20);
+
+  /// Keeps playing when the page is hidden (screen off, app in the background).
+  final bool backgroundPlay;
 
   final YoutubePlayerController _controller;
   final _states = StreamController<StoryPlayerState>.broadcast();
@@ -118,6 +130,13 @@ class YoutubeStoryPlayer implements StoryPlayerController {
     _emit(s);
   }
 
+  /// With [backgroundPlay]: (re)applies the visibility override to the player
+  /// page and the YouTube iframe in it.
+  Future<void> _keepVisible() async {
+    if (!backgroundPlay || _disposed) return;
+    await _safely('visibility override', () => _controller.webViewController.runJavaScript(pageVisibilityOverrideJs));
+  }
+
   /// Runs a player command; a failing one (player gone, page broken) is only logged.
   Future<void> _safely(String what, Future<void> Function() action) async {
     try {
@@ -148,6 +167,8 @@ class YoutubeStoryPlayer implements StoryPlayerController {
     try {
       await _ready;
       await _controller.loadVideoById(videoId: videoId);
+      // The player (and its iframe) is ready by now.
+      await _keepVisible();
     } catch (e) {
       debugPrint('Story player load failed: $e');
       _fail();

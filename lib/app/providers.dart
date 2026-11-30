@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/content/models.dart';
 import '../core/net/connectivity_probe.dart';
+import '../core/playback/background_playback.dart';
 import '../core/db/database.dart';
 import '../core/profile/profile_store.dart';
 import '../core/profile/names.dart';
@@ -85,3 +86,6 @@ final storyPlayerFactoryProvider = Provider<StoryPlayerFactory>((ref) => Youtube
 final connectivityProbeProvider = Provider<ConnectivityProbe>((ref) => const DnsConnectivityProbe());
 
 final screenAwakeProvider = Provider<ScreenAwake>((ref) => const WakelockScreenAwake());
+
+/// Keeps a story playing with the screen off (a fake in widget tests).
+final backgroundPlaybackProvider = Provider<BackgroundPlayback>((ref) => const MethodChannelBackgroundPlayback());

@@ -396,7 +396,7 @@ void _checkConversation(Map<String, dynamic> doc, Set<String> vocabIds, List<Str
 }
 
 final _videoIdPattern = RegExp(r'^[A-Za-z0-9_-]{11}$');
-const _storyTopicIds = {'fairy_vi', 'princess', 'english', 'other'};
+const _storyTopicIds = {'fairy_vi', 'princess', 'english', 'labrador', 'fairy_world', 'other'};
 
 /// The stories pack may be empty, but every item it has must be playable.
 void _checkStories(Map<String, dynamic> doc, List<String> errors) {

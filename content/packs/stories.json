@@ -1,6 +1,6 @@
 {
   "id": "stories",
-  "version": 1,
+  "version": 2,
   "items": [
     {
       "id": "yt:7XFFStC-XqA",
@@ -204,6 +204,468 @@
       "title": "Rapunzel",
       "topic": "princess",
       "durationSec": 1000
+    },
+    {
+      "id": "yt:pHFZZHAMBpc",
+      "videoId": "pHFZZHAMBpc",
+      "title": "Aladdin và cây đèn thần",
+      "topic": "fairy_world",
+      "durationSec": 683
+    },
+    {
+      "id": "yt:u_w-7DsKmIc",
+      "videoId": "u_w-7DsKmIc",
+      "title": "Ba chú heo con và chó sói",
+      "topic": "fairy_world",
+      "durationSec": 441
+    },
+    {
+      "id": "yt:9Y0haM9RWf4",
+      "videoId": "9Y0haM9RWf4",
+      "title": "Bướng bỉnh Voi con",
+      "topic": "fairy_world",
+      "durationSec": 469
+    },
+    {
+      "id": "yt:RKO8O6izilU",
+      "videoId": "RKO8O6izilU",
+      "title": "Bộ quần áo mới của hoàng đế",
+      "topic": "fairy_world",
+      "durationSec": 744
+    },
+    {
+      "id": "yt:o-LKtl1BgoU",
+      "videoId": "o-LKtl1BgoU",
+      "title": "Chuột nhà và chuột đồng",
+      "topic": "fairy_world",
+      "durationSec": 368
+    },
+    {
+      "id": "yt:SQj4L97HPwI",
+      "videoId": "SQj4L97HPwI",
+      "title": "Chó sói và bảy chú dê con",
+      "topic": "fairy_world",
+      "durationSec": 629
+    },
+    {
+      "id": "yt:dJ8qLG1Hvjg",
+      "videoId": "dJ8qLG1Hvjg",
+      "title": "Chú mèo đi hia",
+      "topic": "fairy_world",
+      "durationSec": 628
+    },
+    {
+      "id": "yt:JI_ulcwc1Z0",
+      "videoId": "JI_ulcwc1Z0",
+      "title": "Con cáo và con quạ",
+      "topic": "fairy_world",
+      "durationSec": 336
+    },
+    {
+      "id": "yt:bMNvARZYNf0",
+      "videoId": "bMNvARZYNf0",
+      "title": "Cáo và hạc",
+      "topic": "fairy_world",
+      "durationSec": 416
+    },
+    {
+      "id": "yt:3M4tJcWXQQE",
+      "videoId": "3M4tJcWXQQE",
+      "title": "Cô bé quàng khăn đỏ",
+      "topic": "fairy_world",
+      "durationSec": 496
+    },
+    {
+      "id": "yt:90AfZVarSdI",
+      "videoId": "90AfZVarSdI",
+      "title": "Cô gà mái đỏ",
+      "topic": "fairy_world",
+      "durationSec": 444
+    },
+    {
+      "id": "yt:xxaMRruJIBs",
+      "videoId": "xxaMRruJIBs",
+      "title": "Cậu bé bánh gừng",
+      "topic": "fairy_world",
+      "durationSec": 504
+    },
+    {
+      "id": "yt:ezAyN4WPUlI",
+      "videoId": "ezAyN4WPUlI",
+      "title": "Goldilocks và gia đình nhà gấu",
+      "topic": "fairy_world",
+      "durationSec": 609
+    },
+    {
+      "id": "yt:Y_lTEA62VvM",
+      "videoId": "Y_lTEA62VvM",
+      "title": "Heidi, cô bé vùng núi Alps",
+      "topic": "fairy_world",
+      "durationSec": 454
+    },
+    {
+      "id": "yt:58Pe6OC7j3w",
+      "videoId": "58Pe6OC7j3w",
+      "title": "Hoàng tử ếch",
+      "topic": "fairy_world",
+      "durationSec": 604
+    },
+    {
+      "id": "yt:qA4I3-KMGhg",
+      "videoId": "qA4I3-KMGhg",
+      "title": "Jack và cây đậu thần",
+      "topic": "fairy_world",
+      "durationSec": 652
+    },
+    {
+      "id": "yt:036zGCOUz4M",
+      "videoId": "036zGCOUz4M",
+      "title": "Kiến và châu chấu",
+      "topic": "fairy_world",
+      "durationSec": 619
+    },
+    {
+      "id": "yt:19z2WVqC7jk",
+      "videoId": "19z2WVqC7jk",
+      "title": "Kẹp hạt dẻ",
+      "topic": "fairy_world",
+      "durationSec": 638
+    },
+    {
+      "id": "yt:PbDtMLCwgqg",
+      "videoId": "PbDtMLCwgqg",
+      "title": "Người tí hon và thợ đóng giày",
+      "topic": "fairy_world",
+      "durationSec": 512
+    },
+    {
+      "id": "yt:oDv5u-9hzM8",
+      "videoId": "oDv5u-9hzM8",
+      "title": "Những nhạc sĩ Bremen",
+      "topic": "fairy_world",
+      "durationSec": 528
+    },
+    {
+      "id": "yt:ghPvityad-s",
+      "videoId": "ghPvityad-s",
+      "title": "Rùa và thỏ",
+      "topic": "fairy_world",
+      "durationSec": 482
+    },
+    {
+      "id": "yt:bo1QIuOJd6s",
+      "videoId": "bo1QIuOJd6s",
+      "title": "Sư tử và chuột",
+      "topic": "fairy_world",
+      "durationSec": 420
+    },
+    {
+      "id": "yt:o8FiWXR1EVY",
+      "videoId": "o8FiWXR1EVY",
+      "title": "Thumbelina, cô bé tí hon",
+      "topic": "fairy_world",
+      "durationSec": 842
+    },
+    {
+      "id": "yt:qA1oVLZBdVc",
+      "videoId": "qA1oVLZBdVc",
+      "title": "Vịt con xấu xí",
+      "topic": "fairy_world",
+      "durationSec": 564
+    },
+    {
+      "id": "yt:OvgVWM7ulu8",
+      "videoId": "OvgVWM7ulu8",
+      "title": "An toàn khi mất điện",
+      "topic": "labrador",
+      "durationSec": 793
+    },
+    {
+      "id": "yt:Y3gKRf0NbHQ",
+      "videoId": "Y3gKRf0NbHQ",
+      "title": "Buổi tập Kung-Fu theo CST Cane Corso",
+      "topic": "labrador",
+      "durationSec": 713
+    },
+    {
+      "id": "yt:A0WDkIiyn9Y",
+      "videoId": "A0WDkIiyn9Y",
+      "title": "Bù nhìn",
+      "topic": "labrador",
+      "durationSec": 726
+    },
+    {
+      "id": "yt:QFEE27Cyo84",
+      "videoId": "QFEE27Cyo84",
+      "title": "Bọ ăn lúa mỳ gây hại",
+      "topic": "labrador",
+      "durationSec": 329
+    },
+    {
+      "id": "yt:PF6eoZcL_H4",
+      "videoId": "PF6eoZcL_H4",
+      "title": "Bữa tiệc hóa trang trên du thuyền",
+      "topic": "labrador",
+      "durationSec": 333
+    },
+    {
+      "id": "yt:9KyZ6g2F87o",
+      "videoId": "9KyZ6g2F87o",
+      "title": "Bữa tiệc nóng và lạnh",
+      "topic": "labrador",
+      "durationSec": 386
+    },
+    {
+      "id": "yt:3Pj-LLHiXSY",
+      "videoId": "3Pj-LLHiXSY",
+      "title": "Cuộc phiêu lưu thần kỳ của Dodo và Dobie",
+      "topic": "labrador",
+      "durationSec": 371
+    },
+    {
+      "id": "yt:59cdBAl-Zg0",
+      "videoId": "59cdBAl-Zg0",
+      "title": "Cẩn thận khi nhặt đồ lạ",
+      "topic": "labrador",
+      "durationSec": 493
+    },
+    {
+      "id": "yt:5cvZPH1fGA4",
+      "videoId": "5cvZPH1fGA4",
+      "title": "Dobie chăm sóc thú cưng",
+      "topic": "labrador",
+      "durationSec": 667
+    },
+    {
+      "id": "yt:Ik9qXXWX7LU",
+      "videoId": "Ik9qXXWX7LU",
+      "title": "Dodo và 3 chú Labrador",
+      "topic": "labrador",
+      "durationSec": 349
+    },
+    {
+      "id": "yt:J4B5ebeQfTU",
+      "videoId": "J4B5ebeQfTU",
+      "title": "Dodo và Labrador hoán đổi linh hồn",
+      "topic": "labrador",
+      "durationSec": 725
+    },
+    {
+      "id": "yt:7SpBEcxTwcI",
+      "videoId": "7SpBEcxTwcI",
+      "title": "Giữ mât khẩu an toàn",
+      "topic": "labrador",
+      "durationSec": 442
+    },
+    {
+      "id": "yt:vZwXaAWae08",
+      "videoId": "vZwXaAWae08",
+      "title": "Kem kỳ lạ",
+      "topic": "labrador",
+      "durationSec": 786
+    },
+    {
+      "id": "yt:sG81a4XcSaY",
+      "videoId": "sG81a4XcSaY",
+      "title": "Khách sạn trên cây",
+      "topic": "labrador",
+      "durationSec": 888
+    },
+    {
+      "id": "yt:aX2tOpMnpJE",
+      "videoId": "aX2tOpMnpJE",
+      "title": "Khứu giác siêu phàm của cảnh sát",
+      "topic": "labrador",
+      "durationSec": 431
+    },
+    {
+      "id": "yt:vGvCnjY_4Tc",
+      "videoId": "vGvCnjY_4Tc",
+      "title": "Labrador đọc thư từ người hâm mộ",
+      "topic": "labrador",
+      "durationSec": 180
+    },
+    {
+      "id": "yt:kcBsPlAG2V0",
+      "videoId": "kcBsPlAG2V0",
+      "title": "Một ngày nghỉ của Labrador và Dobie",
+      "topic": "labrador",
+      "durationSec": 225
+    },
+    {
+      "id": "yt:Mec2YaPjUmU",
+      "videoId": "Mec2YaPjUmU",
+      "title": "Nghỉ ngơi sau khi ăn",
+      "topic": "labrador",
+      "durationSec": 642
+    },
+    {
+      "id": "yt:CnyqshynzMc",
+      "videoId": "CnyqshynzMc",
+      "title": "Nhà ăn bìa các-tông",
+      "topic": "labrador",
+      "durationSec": 710
+    },
+    {
+      "id": "yt:8IemgUhk0SI",
+      "videoId": "8IemgUhk0SI",
+      "title": "Phép thuật đóng băng của Labrador",
+      "topic": "labrador",
+      "durationSec": 371
+    },
+    {
+      "id": "yt:jGznZh3ETkM",
+      "videoId": "jGznZh3ETkM",
+      "title": "Siêu nhân Dobie",
+      "topic": "labrador",
+      "durationSec": 420
+    },
+    {
+      "id": "yt:Kco5t37mRF8",
+      "videoId": "Kco5t37mRF8",
+      "title": "Sẵn sàng khởi hành",
+      "topic": "labrador",
+      "durationSec": 312
+    },
+    {
+      "id": "yt:bQ6nzmgT4h0",
+      "videoId": "bQ6nzmgT4h0",
+      "title": "Thú cưng Sunny của Labrador",
+      "topic": "labrador",
+      "durationSec": 343
+    },
+    {
+      "id": "yt:3eGK5VWzJ1k",
+      "videoId": "3eGK5VWzJ1k",
+      "title": "Tiến lên! Biệt đội Linh Dương bé",
+      "topic": "labrador",
+      "durationSec": 866
+    },
+    {
+      "id": "yt:NJrYb8fUsxA",
+      "videoId": "NJrYb8fUsxA",
+      "title": "Truy tìm quả trứng khủng long",
+      "topic": "labrador",
+      "durationSec": 300
+    },
+    {
+      "id": "yt:-5lqaLsPty8",
+      "videoId": "-5lqaLsPty8",
+      "title": "Trại tập huấn của cảnh sát",
+      "topic": "labrador",
+      "durationSec": 379
+    },
+    {
+      "id": "yt:RYvoo4HeAKc",
+      "videoId": "RYvoo4HeAKc",
+      "title": "Tạm biệt nhé, buổi sáng hỗn loạn",
+      "topic": "labrador",
+      "durationSec": 741
+    },
+    {
+      "id": "yt:yPlN-RL_URc",
+      "videoId": "yPlN-RL_URc",
+      "title": "Đi tìm ông dê",
+      "topic": "labrador",
+      "durationSec": 866
+    },
+    {
+      "id": "yt:35RRfbHMiCQ",
+      "videoId": "35RRfbHMiCQ",
+      "title": "Đường về nhà của Beanie",
+      "topic": "labrador",
+      "durationSec": 966
+    },
+    {
+      "id": "yt:hGt-obdVq08",
+      "videoId": "hGt-obdVq08",
+      "title": "Đường ống nước trái cây bị tắc",
+      "topic": "labrador",
+      "durationSec": 438
+    },
+    {
+      "id": "yt:SGDt7jYPF9E",
+      "videoId": "SGDt7jYPF9E",
+      "title": "12 nàng công chúa thích khiêu vũ",
+      "topic": "princess",
+      "durationSec": 637
+    },
+    {
+      "id": "yt:j1pq4WU8WqQ",
+      "videoId": "j1pq4WU8WqQ",
+      "title": "Cô bé Lọ Lem",
+      "topic": "princess",
+      "durationSec": 435
+    },
+    {
+      "id": "yt:gDy0ftOoCj0",
+      "videoId": "gDy0ftOoCj0",
+      "title": "Cô bé Lọ Lem (bản mới)",
+      "topic": "princess",
+      "durationSec": 893
+    },
+    {
+      "id": "yt:r5pixNt7LWM",
+      "videoId": "r5pixNt7LWM",
+      "title": "Công chúa ngủ trong rừng",
+      "topic": "princess",
+      "durationSec": 616
+    },
+    {
+      "id": "yt:to3DWjW4bqk",
+      "videoId": "to3DWjW4bqk",
+      "title": "Công chúa và thiên nga hoang dã",
+      "topic": "princess",
+      "durationSec": 717
+    },
+    {
+      "id": "yt:Q-mP91W0S3Y",
+      "videoId": "Q-mP91W0S3Y",
+      "title": "Người đẹp và quái vật",
+      "topic": "princess",
+      "durationSec": 750
+    },
+    {
+      "id": "yt:GBFriU-3gVM",
+      "videoId": "GBFriU-3gVM",
+      "title": "Nàng Bạch Tuyết và bảy chú lùn",
+      "topic": "princess",
+      "durationSec": 756
+    },
+    {
+      "id": "yt:b2YAKG4ltsI",
+      "videoId": "b2YAKG4ltsI",
+      "title": "Nàng Tiên Cá Nhỏ",
+      "topic": "princess",
+      "durationSec": 897
+    },
+    {
+      "id": "yt:M5_qQ62QyhQ",
+      "videoId": "M5_qQ62QyhQ",
+      "title": "Nàng Tiên Cá: Câu chuyện về Aria",
+      "topic": "princess",
+      "durationSec": 918
+    },
+    {
+      "id": "yt:kE0o-vyU5EA",
+      "videoId": "kE0o-vyU5EA",
+      "title": "Nàng công chúa và hạt đậu",
+      "topic": "princess",
+      "durationSec": 636
+    },
+    {
+      "id": "yt:XGaaZzr3Ja8",
+      "videoId": "XGaaZzr3Ja8",
+      "title": "Nữ hoàng tuyết",
+      "topic": "princess",
+      "durationSec": 1338
+    },
+    {
+      "id": "yt:bIDoM_s5e1w",
+      "videoId": "bIDoM_s5e1w",
+      "title": "Rapunzel",
+      "topic": "princess",
+      "durationSec": 701
     }
   ]
 }

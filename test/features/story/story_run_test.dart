@@ -12,6 +12,18 @@ Story story(String id, {int? min, StoryTopic topic = StoryTopic.fairyVi}) => Sto
   duration: min == null ? null : Duration(minutes: min),
 );
 
+/// A stopwatch the test moves by hand (e.g. to play a timer that fired late).
+class FakeStopwatch implements Stopwatch {
+  @override
+  Duration elapsed = Duration.zero;
+
+  @override
+  void start() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 StoryLibrary library(List<Story> stories, {Set<String> hidden = const {}}) =>
     StoryLibrary(bundled: stories, user: const [], hidden: hidden);
 
@@ -20,8 +32,12 @@ void main() {
 
   tearDown(() => WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
 
-  StoryRun newRun({StorySetup setup = const StorySetup(), List<Story>? stories, DateTime Function()? now}) =>
-      StoryRun(setup: setup, library: library(stories ?? [story('a'), story('b')]), now: now);
+  StoryRun newRun({
+    StorySetup setup = const StorySetup(),
+    List<Story>? stories,
+    DateTime Function()? now,
+    Stopwatch? stopwatch,
+  }) => StoryRun(setup: setup, library: library(stories ?? [story('a'), story('b')]), now: now, stopwatch: stopwatch);
 
   group('clock', () {
     test('ticks once a second while the app is in the foreground and notifies each tick', () {
@@ -73,6 +89,38 @@ void main() {
         async.elapse(const Duration(seconds: 7));
         expect(run.session.currentPlayed, const Duration(seconds: 7));
         expect(run.session.elapsed, const Duration(seconds: 17));
+        run.dispose();
+      });
+    });
+
+    test('advances by the real time elapsed, not by the number of ticks (a late timer loses nothing)', () {
+      fakeAsync((async) {
+        final watch = FakeStopwatch();
+        final run = newRun(stopwatch: watch);
+        run.session.startStory(story('a'));
+        run.isPlaying = true;
+        watch.elapsed = const Duration(seconds: 1);
+        async.elapse(StoryRun.tick);
+        expect(run.session.elapsed, const Duration(seconds: 1));
+        watch.elapsed = const Duration(seconds: 7);
+        async.elapse(StoryRun.tick);
+        expect(run.session.elapsed, const Duration(seconds: 7));
+        expect(run.session.currentPlayed, const Duration(seconds: 7));
+        run.dispose();
+      });
+    });
+
+    test('time while the clock stood still is not counted when it starts again', () {
+      fakeAsync((async) {
+        final watch = FakeStopwatch();
+        final run = newRun(setup: const StorySetup(backgroundPlay: false), stopwatch: watch);
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        // Frozen in the background: no tick ran at all.
+        watch.elapsed = const Duration(minutes: 5);
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        watch.elapsed += const Duration(seconds: 1);
+        async.elapse(StoryRun.tick);
+        expect(run.session.elapsed, const Duration(seconds: 1));
         run.dispose();
       });
     });
@@ -142,6 +190,168 @@ void main() {
       expect(run.shouldEnd, isFalse);
       run.session.finishStory(completed: false);
       expect(run.shouldEnd, isTrue);
+      run.dispose();
+    });
+  });
+
+  group('background play', () {
+    void goAway() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void comeBack() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        WidgetsBinding.instance.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    test('with backgroundPlay the clock goes on in the background while a story plays', () {
+      fakeAsync((async) {
+        final run = newRun(setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+        run.session.startStory(story('a'));
+        run.isPlaying = true;
+        var notified = 0;
+        run.addListener(() => notified++);
+        goAway();
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, const Duration(seconds: 30));
+        expect(run.session.currentPlayed, const Duration(seconds: 30));
+        expect(notified, 30, reason: 'screens still hear every tick (no frames needed)');
+        run.isPlaying = false;
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, const Duration(seconds: 30), reason: 'paused in the background: the clock stands');
+        run.dispose();
+      });
+    });
+
+    test('without backgroundPlay the clock stands in the background even if isPlaying', () {
+      fakeAsync((async) {
+        final run = newRun(setup: const StorySetup(mode: StoryViewMode.watch));
+        expect(run.setup.backgroundPlay, isFalse);
+        run.isPlaying = true;
+        goAway();
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, Duration.zero);
+        run.dispose();
+      });
+    });
+
+    test('the 10-minute expiry does not count time spent playing in the background', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      run.session.startStory(story('a'));
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 30));
+      comeBack();
+      expect(run.expired, isFalse);
+      run.dispose();
+    });
+
+    test('the expiry counts from when background playback stopped', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      run.session.startStory(story('a'));
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 30));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 9));
+      comeBack();
+      expect(run.expired, isFalse);
+
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 5));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 10));
+      comeBack();
+      expect(run.expired, isTrue);
+      run.dispose();
+    });
+
+    test('playing again in the background forgives the pause so far', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(now: () => now);
+      goAway();
+      now = now.add(const Duration(minutes: 8));
+      run.isPlaying = true;
+      now = now.add(const Duration(minutes: 8));
+      run.isPlaying = false;
+      now = now.add(const Duration(minutes: 8));
+      comeBack();
+      expect(run.expired, isFalse);
+      run.dispose();
+    });
+
+    test('loading/buffering in the background counts like playing for the limits, but not as story time', () {
+      fakeAsync((async) {
+        final run = newRun();
+        run.session.startStory(story('a'));
+        run.isLoading = true;
+        goAway();
+        async.elapse(const Duration(seconds: 30));
+        expect(run.session.elapsed, const Duration(seconds: 30));
+        expect(run.session.currentPlayed, Duration.zero);
+        expect(run.loadingInBackground, const Duration(seconds: 30));
+        run.isLoading = false;
+        run.isPlaying = true;
+        expect(run.loadingInBackground, Duration.zero);
+        async.elapse(const Duration(seconds: 5));
+        expect(run.session.currentPlayed, const Duration(seconds: 5));
+        run.isPlaying = false;
+        run.isLoading = true;
+        async.elapse(const Duration(seconds: 3));
+        expect(run.loadingInBackground, const Duration(seconds: 3));
+        comeBack();
+        expect(run.loadingInBackground, Duration.zero, reason: 'only counts in the background');
+        run.dispose();
+      });
+    });
+
+    test('in the background the expiry fires from the timer, without waiting for the app to come back', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 11, 3, 20);
+        final run = newRun(now: () => now);
+        var notified = 0;
+        run.addListener(() => notified++);
+        goAway();
+        now = now.add(const Duration(minutes: 9, seconds: 59));
+        async.elapse(StoryRun.tick);
+        expect(run.expired, isFalse);
+        now = now.add(const Duration(seconds: 1));
+        async.elapse(StoryRun.tick);
+        expect(run.expired, isTrue);
+        expect(notified, 1);
+        async.elapse(const Duration(minutes: 1));
+        expect(notified, 1, reason: 'said once');
+        run.dispose();
+      });
+    });
+
+    test('playing on in the background never expires from the timer', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 11, 3, 20);
+        final run = newRun(now: () => now);
+        run.isPlaying = true;
+        goAway();
+        now = now.add(const Duration(minutes: 30));
+        async.elapse(const Duration(seconds: 5));
+        expect(run.expired, isFalse);
+        run.dispose();
+      });
+    });
+
+    test('without backgroundPlay a story playing does not stop the expiry', () {
+      var now = DateTime(2026, 11, 3, 20);
+      final run = newRun(setup: const StorySetup(backgroundPlay: false), now: () => now);
+      run.isPlaying = true;
+      goAway();
+      now = now.add(const Duration(minutes: 10));
+      comeBack();
+      expect(run.expired, isTrue);
       run.dispose();
     });
   });
