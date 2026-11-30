@@ -35,7 +35,7 @@ void main() {
     test('StoryTopic.fromId finds topics and rejects unknown ids', () {
       expect(StoryTopic.fromId('princess'), StoryTopic.princess);
       expect(StoryTopic.fromId('nope'), isNull);
-      expect(StoryTopic.values.map((t) => t.id), ['fairy_vi', 'princess', 'english', 'other']);
+      expect(StoryTopic.values.map((t) => t.id), ['fairy_vi', 'princess', 'english', 'labrador', 'fairy_world', 'other']);
     });
   });
 

@@ -30,6 +30,8 @@ enum StoryTopic {
   fairyVi('fairy_vi', 'Cổ tích Việt Nam'),
   princess('princess', 'Công chúa & Elsa'),
   english('english', 'Truyện tiếng Anh'),
+  labrador('labrador', 'Cảnh sát trưởng Labrador'),
+  fairyWorld('fairy_world', 'Cổ tích thế giới'),
   other('other', 'Khác');
 
   const StoryTopic(this.id, this.label);
