@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/animation_flags.dart';
 import '../../app/providers.dart';
+import '../../core/playback/background_playback.dart';
 import '../../core/screen/screen_awake.dart';
 import '../../core/screen/screen_dimmer.dart';
 import '../../shared/big_button.dart';
@@ -65,6 +66,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   late StoryPlayerController _player;
   late ScreenAwake _awake;
   late ScreenDimmer _dimmer;
+  late BackgroundPlayback _background;
   StreamSubscription<StoryPlayerState>? _sub;
   StreamSubscription<Duration>? _positionSub;
   late final AppLifecycleListener _lifecycle;
@@ -97,6 +99,9 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   /// Paused after loading too long in the background, until ▶ or it plays.
   bool _stalled = false;
 
+  /// Title the foreground service (listen only) was last started with; null while it is off.
+  String? _serviceTitle;
+
   StoryRun get _run => widget.run;
 
   Story get _story => widget.queue[_index];
@@ -108,6 +113,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     super.initState();
     _awake = ref.read(screenAwakeProvider);
     _dimmer = ref.read(screenDimmerProvider);
+    _background = ref.read(backgroundPlaybackProvider);
     _snowPaused = ref.read(snowfallPausedProvider);
     _snowHidden = ref.read(snowfallHiddenProvider);
     if (_listen) {
@@ -148,6 +154,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       _setPlaying(false);
       _run.session.finishStory(completed: false);
       _release();
+      _syncService();
     }
     _player.dispose();
     super.dispose();
@@ -196,6 +203,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     _state = StoryPlayerState.loading;
     _setPlaying(false, loading: true);
     if (mounted) setState(() {});
+    _syncService();
     unawaited(_load(story));
   }
 
@@ -237,6 +245,8 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     _setPlaying(s == StoryPlayerState.playing, loading: s == StoryPlayerState.loading && !_stalled);
     if (s == StoryPlayerState.playing && _duration == null) unawaited(_readDuration());
     setState(() => _state = s);
+    // `ended` / `error` are not synced: the next story (or the end) decides.
+    if (s != StoryPlayerState.ended && s != StoryPlayerState.error) _syncService();
     switch (s) {
       case StoryPlayerState.ended:
         _storyDone(completed: true);
@@ -309,6 +319,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   Future<void> _fail() async {
     _failing = true;
     _setPlaying(false);
+    // The service stays on through Elsa's line: the next story (if any) follows at once.
     _run.session.abandonStory();
     _run.failedThisRun.add(_story.id);
     _replacePlayer();
@@ -337,6 +348,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     if (pause && _state != StoryPlayerState.ended) unawaited(_player.pause());
     _setPlaying(false);
     _release();
+    _syncService();
     if (!mounted) return;
     unawaited(
       Navigator.of(context).pushReplacement(
@@ -381,6 +393,27 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     _stalled = true;
     unawaited(_player.pause());
     _setPlaying(false);
+    _syncService();
+  }
+
+  /// Listen only: the foreground service runs while a story loads or plays, also
+  /// across the queue (a new story just updates the title); off on pause, stall,
+  /// the end of the sitting or leaving. Watch mode never starts it.
+  void _syncService() {
+    final want =
+        _listen &&
+        !_ended &&
+        !_stalled &&
+        (_failing || _state == StoryPlayerState.loading || _state == StoryPlayerState.playing);
+    if (want) {
+      final title = _story.title;
+      if (_serviceTitle == title) return;
+      _serviceTitle = title;
+      unawaited(_background.start(title: title));
+    } else if (_serviceTitle != null) {
+      _serviceTitle = null;
+      unawaited(_background.stop());
+    }
   }
 
   @override

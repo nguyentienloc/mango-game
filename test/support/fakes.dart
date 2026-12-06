@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
 import 'package:xoai_castle/core/permissions/notification_permission.dart';
+import 'package:xoai_castle/core/playback/background_playback.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/progress/item_stat.dart';
@@ -379,5 +380,24 @@ class FakeOEmbedClient extends OEmbedClient {
   Future<OEmbedResult> fetch(String videoId) async {
     asked.add(videoId);
     return result;
+  }
+}
+
+/// Records what the story screens ask of the foreground service.
+class FakeBackgroundPlayback implements BackgroundPlayback {
+  bool running = false;
+  final starts = <String>[];
+  int stops = 0;
+
+  @override
+  Future<void> start({required String title}) async {
+    starts.add(title);
+    running = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    running = false;
   }
 }

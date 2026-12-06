@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/content/models.dart';
 import '../core/net/connectivity_probe.dart';
 import '../core/permissions/notification_permission.dart';
+import '../core/playback/background_playback.dart';
 import '../core/db/database.dart';
 import '../core/profile/profile_store.dart';
 import '../core/profile/names.dart';
@@ -97,3 +98,6 @@ final screenDimmerProvider = Provider<ScreenDimmer>((ref) => const NoopScreenDim
 final notificationPermissionProvider = Provider<NotificationPermission>(
   (ref) => const MethodChannelNotificationPermission(),
 );
+
+/// Keeps a listen-only story playing with the screen off (a fake in widget tests).
+final backgroundPlaybackProvider = Provider<BackgroundPlayback>((ref) => const MethodChannelBackgroundPlayback());

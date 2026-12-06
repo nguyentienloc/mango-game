@@ -7,6 +7,7 @@ import 'package:xoai_castle/app/providers.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
 import 'package:xoai_castle/core/permissions/notification_permission.dart';
+import 'package:xoai_castle/core/playback/background_playback.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/progress/item_stats_store.dart';
@@ -46,6 +47,7 @@ Widget testApp({
   OEmbedClient? oembed,
   ScreenDimmer? screenDimmer,
   NotificationPermission? notificationPermission,
+  BackgroundPlayback? backgroundPlayback,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -78,6 +80,7 @@ Widget testApp({
       oembedClientProvider.overrideWithValue(oembed ?? FakeOEmbedClient()),
       screenDimmerProvider.overrideWithValue(screenDimmer ?? FakeScreenDimmer()),
       notificationPermissionProvider.overrideWithValue(notificationPermission ?? FakeNotificationPermission()),
+      backgroundPlaybackProvider.overrideWithValue(backgroundPlayback ?? FakeBackgroundPlayback()),
       animationsEnabledProvider.overrideWithValue(animations),
       snowfallEnabledProvider.overrideWithValue(animations),
     ],

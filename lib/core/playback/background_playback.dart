@@ -9,10 +9,6 @@ abstract interface class BackgroundPlayback {
   Future<void> start({required String title});
 
   Future<void> stop();
-
-  /// Asks for the notification permission (Android 13+). True when granted or
-  /// not needed. A refusal is fine: the story still plays, only without the notification.
-  Future<bool> requestNotificationPermission();
 }
 
 /// [BackgroundPlayback] over the `xoai/background_playback` method channel
@@ -38,16 +34,6 @@ class MethodChannelBackgroundPlayback implements BackgroundPlayback {
       await channel.invokeMethod<void>('stop');
     } catch (e) {
       debugPrint('Background playback stop failed: $e');
-    }
-  }
-
-  @override
-  Future<bool> requestNotificationPermission() async {
-    try {
-      return await channel.invokeMethod<bool>('requestNotificationPermission') ?? false;
-    } catch (e) {
-      debugPrint('Notification permission request failed: $e');
-      return false;
     }
   }
 }

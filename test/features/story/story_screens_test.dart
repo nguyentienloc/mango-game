@@ -48,7 +48,7 @@ final _playPause = find.byKey(const Key('story-playpause'));
 final _remaining = find.byKey(const Key('story-remaining'));
 
 class _Env {
-  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.dimmer, this.permission);
+  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.dimmer, this.permission, this.background);
 
   final FakeTts tts;
   final FakeStoryPlayers players;
@@ -57,6 +57,7 @@ class _Env {
   final StoryRun run;
   final FakeScreenDimmer dimmer;
   final FakeNotificationPermission permission;
+  final FakeBackgroundPlayback background;
 
   FakeStoryPlayer get player => players.last;
 
@@ -102,6 +103,7 @@ void main() {
     final probe = FakeConnectivityProbe(isOnline: online);
     final dimmer = FakeScreenDimmer();
     final permission = FakeNotificationPermission(grant: grant);
+    final background = FakeBackgroundPlayback();
     final run = StoryRun(
       setup: setup,
       library: StoryLibrary(bundled: stories, user: const [], hidden: const {}),
@@ -116,6 +118,7 @@ void main() {
         screenAwake: awake,
         screenDimmer: dimmer,
         notificationPermission: permission,
+        backgroundPlayback: background,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -129,7 +132,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await settle(tester);
-    return _Env(tts, players, awake, probe, run, dimmer, permission);
+    return _Env(tts, players, awake, probe, run, dimmer, permission, background);
   }
 
   Future<void> pick(WidgetTester tester, List<String> ids) async {
@@ -801,6 +804,124 @@ void main() {
       comeBack(tester);
       await settle(tester);
       await expectEndThenHome(tester, env, _bye);
+    });
+  });
+
+  group('foreground service (listen only)', () {
+    testWidgets('starts with the title when the story starts; kept and re-titled across the queue; off at the end', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_a, _b]);
+      expect(env.background.starts, ['Tấm Cám']);
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(env.background.starts, ['Tấm Cám'], reason: 'already running');
+      await emit(tester, env, StoryPlayerState.ended);
+      expect(env.background.starts, ['Tấm Cám', 'Cô bé quàng khăn đỏ']);
+      expect(env.background.stops, 0, reason: 'not stopped between stories');
+      expect(env.background.running, isTrue);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(env.background.running, isFalse);
+      expect(env.background.stops, 1);
+    });
+
+    testWidgets('⏭ keeps it running; a story that fails keeps it for the next one', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_a, _b, _c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.tap(_next);
+      await settle(tester);
+      expect(env.background.starts, ['Tấm Cám', 'Cô bé quàng khăn đỏ']);
+      await emit(tester, env, StoryPlayerState.error);
+      await settle(tester);
+      expect(env.background.starts.last, 'Elsa và Anna đi trượt băng trên hồ');
+      expect(env.background.stops, 0);
+      expect(env.background.running, isTrue);
+    });
+
+    testWidgets('the last story failing stops it', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.error);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.background.running, isFalse);
+    });
+
+    testWidgets('⏸ stops it; ▶ starts it again', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.tap(_playPause);
+      await tester.pump();
+      await tester.pump();
+      expect(env.background.running, isFalse);
+      await tester.tap(_playPause);
+      await tester.pump();
+      await tester.pump();
+      expect(env.background.running, isTrue);
+      expect(env.background.starts, ['Tấm Cám', 'Tấm Cám']);
+    });
+
+    testWidgets('🏠 stops it', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.tap(_home);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(env.background.running, isFalse);
+      expect(env.background.stops, 1);
+    });
+
+    testWidgets('leaving the screen (disposed) stops it', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pumpWidget(const SizedBox());
+      expect(env.background.running, isFalse);
+      expect(env.background.stops, 1);
+    });
+
+    testWidgets('stuck buffering in the background for 2 minutes: paused and the service stops', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await emit(tester, env, StoryPlayerState.loading);
+      await tester.pump(const Duration(minutes: 1));
+      expect(env.background.running, isTrue);
+      await tester.pump(const Duration(seconds: 62));
+      expect(env.player.pauses, 1);
+      expect(env.background.running, isFalse);
+    });
+
+    testWidgets('time + stop now: stopped once the fade is done', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+      await play(tester, env, [_c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 6));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(env.background.running, isFalse);
+    });
+
+    testWidgets('watch mode never starts it', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await tester.tap(_home);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(env.background.starts, isEmpty);
+      expect(env.background.stops, 0);
     });
   });
 
