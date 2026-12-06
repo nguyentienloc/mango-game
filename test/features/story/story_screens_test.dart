@@ -21,7 +21,7 @@ import '../../support/test_app.dart';
 
 const _pick = 'Xoài chọn truyện muốn nghe nào!';
 const _bye = 'Hết giờ nghe chuyện rồi, Xoài ngủ ngon nhé!';
-const _error = 'Truyện này chưa mở được, Xoài chọn truyện khác nha!';
+const _error = 'Truyện này chưa mở được, mình nghe truyện tiếp nhé!';
 const _offline = 'Cần có mạng để nghe chuyện nha!';
 
 const _a = 'aaaaaaaaaaa';
