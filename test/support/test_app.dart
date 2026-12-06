@@ -6,13 +6,14 @@ import 'package:xoai_castle/app/animation_flags.dart';
 import 'package:xoai_castle/app/providers.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
-import 'package:xoai_castle/core/playback/background_playback.dart';
+import 'package:xoai_castle/core/permissions/notification_permission.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/progress/item_stats_store.dart';
 import 'package:xoai_castle/core/progress/progress_resetter.dart';
 import 'package:xoai_castle/core/rewards/reward_store.dart';
 import 'package:xoai_castle/core/screen/screen_awake.dart';
+import 'package:xoai_castle/core/screen/screen_dimmer.dart';
 import 'package:xoai_castle/core/session/session_store.dart';
 import 'package:xoai_castle/core/speech/speech_recognizer.dart';
 import 'package:xoai_castle/core/stories/story_store.dart';
@@ -43,7 +44,8 @@ Widget testApp({
   ConnectivityProbe? connectivity,
   ScreenAwake? screenAwake,
   OEmbedClient? oembed,
-  BackgroundPlayback? backgroundPlayback,
+  ScreenDimmer? screenDimmer,
+  NotificationPermission? notificationPermission,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -74,7 +76,8 @@ Widget testApp({
       connectivityProbeProvider.overrideWithValue(connectivity ?? FakeConnectivityProbe()),
       screenAwakeProvider.overrideWithValue(screenAwake ?? FakeScreenAwake()),
       oembedClientProvider.overrideWithValue(oembed ?? FakeOEmbedClient()),
-      backgroundPlaybackProvider.overrideWithValue(backgroundPlayback ?? FakeBackgroundPlayback()),
+      screenDimmerProvider.overrideWithValue(screenDimmer ?? FakeScreenDimmer()),
+      notificationPermissionProvider.overrideWithValue(notificationPermission ?? FakeNotificationPermission()),
       animationsEnabledProvider.overrideWithValue(animations),
       snowfallEnabledProvider.overrideWithValue(animations),
     ],

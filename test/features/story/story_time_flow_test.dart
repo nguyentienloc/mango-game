@@ -5,7 +5,6 @@ import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/stories/story_store.dart';
 import 'package:xoai_castle/features/home/home_screen.dart';
-import 'package:xoai_castle/features/story/math_gate_screen.dart';
 import 'package:xoai_castle/features/story/story_end_screen.dart';
 import 'package:xoai_castle/features/story/story_grid_screen.dart';
 import 'package:xoai_castle/features/story/story_models.dart';
@@ -23,8 +22,9 @@ const _stories = [
   Story(videoId: 'bbbbbbbbbbb', title: 'Elsa', topic: StoryTopic.princess, duration: Duration(minutes: 8)),
 ];
 
-/// The whole story time, on the real route stack: home → 🌙 → gate → setup → grid
-/// → stories until the limit → good night → home, with nothing left behind.
+/// The whole story time, on the real route stack: home → hold 🌙 → setup → grid
+/// → pick a playlist → ▶ → the stories one after another → good night → home,
+/// with nothing left behind.
 void main() {
   late ContentBundle content;
 
@@ -39,10 +39,11 @@ void main() {
     }
   }
 
-  testWidgets('home → gate → setup → grid → two stories → good night → home', (tester) async {
+  testWidgets('home → hold 🌙 → setup → grid → playlist of two → good night → home', (tester) async {
     final tts = FakeTts();
     final players = FakeStoryPlayers();
     final awake = FakeScreenAwake();
+    final dimmer = FakeScreenDimmer();
     await tester.pumpWidget(
       testApp(
         content: withStories(content, _stories),
@@ -50,24 +51,18 @@ void main() {
         stories: MemoryStoryStore(),
         storyPlayer: players.create,
         screenAwake: awake,
+        screenDimmer: dimmer,
         home: const HomeScreen(),
       ),
     );
     await settle(tester);
 
-    await tester.tap(find.text('🌙'));
-    await settle(tester);
-    expect(find.byType(MathGateScreen), findsOneWidget);
-
-    final problem = (tester.widget(find.byKey(const Key('gate-problem'))) as Text).data!;
-    final m = RegExp(r'^(\d+) \+ (\d+) = \?$').firstMatch(problem)!;
-    for (final d in '${int.parse(m[1]!) + int.parse(m[2]!)}'.split('')) {
-      await tester.tap(find.byKey(Key('gate-key-$d')));
-      await tester.pump();
-    }
+    final hold = await tester.startGesture(tester.getCenter(find.text('🌙')));
+    await tester.pump(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 3100));
+    await hold.up();
     await settle(tester);
     expect(find.byType(StorySetupScreen), findsOneWidget);
-    expect(find.byType(MathGateScreen, skipOffstage: false), findsNothing, reason: 'the gate was replaced');
 
     final start = find.byKey(const Key('story-start'));
     await tester.scrollUntilVisible(start, 200);
@@ -76,12 +71,21 @@ void main() {
     expect(find.byType(StoryGridScreen), findsOneWidget);
     expect(find.byType(StorySetupScreen, skipOffstage: false), findsNothing, reason: 'the setup was replaced');
 
-    // Default setup: two stories.
-    for (final id in ['aaaaaaaaaaa', 'bbbbbbbbbbb']) {
+    // Default setup: two stories, listen only.
+    for (final id in ['bbbbbbbbbbb', 'aaaaaaaaaaa']) {
       await tester.tap(find.byKey(Key('story-$id')));
-      await settle(tester);
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('story-play-queue')));
+    await settle(tester);
+    expect(find.byType(StoryPlayerScreen), findsOneWidget);
+    expect(dimmer.dimmed, isTrue);
+    for (final loaded in [
+      ['bbbbbbbbbbb'],
+      ['bbbbbbbbbbb', 'aaaaaaaaaaa'],
+    ]) {
       expect(find.byType(StoryPlayerScreen), findsOneWidget);
-      expect(players.last.loaded, [id]);
+      expect(players.last.loaded, loaded);
       players.last.emit(StoryPlayerState.playing);
       await tester.pump();
       players.last.emit(StoryPlayerState.ended);
@@ -95,11 +99,13 @@ void main() {
     await settle(tester);
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    for (final type in [MathGateScreen, StorySetupScreen, StoryGridScreen, StoryPlayerScreen, StoryEndScreen]) {
+    for (final type in [StorySetupScreen, StoryGridScreen, StoryPlayerScreen, StoryEndScreen]) {
       expect(find.byType(type, skipOffstage: false), findsNothing, reason: '$type left behind');
     }
     expect(Navigator.of(tester.element(find.byType(HomeScreen))).canPop(), isFalse);
     expect(awake.on, isFalse);
+    expect(dimmer.dimmed, isFalse);
+    expect(players.players, hasLength(1));
     expect(players.players.every((p) => p.disposed), isTrue);
   });
 }

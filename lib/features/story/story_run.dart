@@ -14,9 +14,9 @@ import 'story_session.dart';
 /// so a late timer loses nothing) — counting toward the current story only while
 /// [isPlaying] — and notifies listeners. The clock runs while the app is in the
 /// foreground (resumed or merely inactive). In the background (paused, hidden,
-/// detached) it stands still, unless [StorySetup.backgroundPlay] is on and the
-/// story [isPlaying] or [isLoading] (buffering counts like playing for the
-/// limits). No frames are needed: the screens' limit checks run from these ticks.
+/// detached) it stands still, unless the setup is listen only (the audio player
+/// plays on with the screen off) and the story [isPlaying] or [isLoading]
+/// (buffering counts like playing for the limits). No frames are needed: the screens' limit checks run from these ticks.
 ///
 /// Away from the app [storyBackgroundExpiry] or more (wall clock, counted only
 /// while the clock stands in the background) the sitting has [expired]: noticed
@@ -100,7 +100,7 @@ class StoryRun extends ChangeNotifier with WidgetsBindingObserver {
   bool get shouldEnd => session.current == null && (_expired || session.limitReached || pickable.isEmpty);
 
   /// The clock runs: the app is in front, or a story plays (or buffers) on in the background.
-  bool get _counting => _foreground || (setup.backgroundPlay && (_isPlaying || _isLoading));
+  bool get _counting => _foreground || (setup.mode == StoryViewMode.listen && (_isPlaying || _isLoading));
 
   /// Applies a change to what the clock depends on. When the clock starts
   /// again, time it stood still (maybe with no ticks at all) is not counted.

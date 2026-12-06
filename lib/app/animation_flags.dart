@@ -15,3 +15,11 @@ final snowfallPausedProvider = Provider<ValueNotifier<bool>>((ref) {
   ref.onDispose(paused.dispose);
   return paused;
 });
+
+/// True while a screen wants no snow at all (the dark listen-only story screen).
+/// A plain [ValueNotifier] so a screen may set it from any lifecycle method.
+final snowfallHiddenProvider = Provider<ValueNotifier<bool>>((ref) {
+  final hidden = ValueNotifier(false);
+  ref.onDispose(hidden.dispose);
+  return hidden;
+});

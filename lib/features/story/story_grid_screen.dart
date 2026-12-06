@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/voice/voice_service.dart';
 import '../../shared/big_button.dart';
 import 'night_sky.dart';
@@ -12,12 +14,19 @@ import 'story_models.dart';
 import 'story_player_screen.dart';
 import 'story_run.dart';
 
-/// The child picks a story. Owns (and disposes) the [StoryRun].
+/// The child picks a playlist, then ▶ plays it. Owns (and disposes) the [StoryRun].
 ///
-/// On entry it checks the internet (offline → "no internet" end screen); the
-/// session ends — good-night screen — when the limit is reached or nothing is
-/// left to pick (checked on entry, on return from a story and every tick), or
-/// with 🏠 / back.
+/// Tapping a card adds it to the queue (a numbered badge: 1, 2, 3…); tapping it
+/// again takes it out and the others renumber. With a count limit at most that
+/// many can be picked (the other cards dim, a tap only buzzes); with a time
+/// limit any number, but a story too long for the time left is dimmed. ▶ (off
+/// while the queue is empty) pushes the player, which plays the whole queue and
+/// then replaces itself with the end screen — the grid is not seen again. In
+/// listen-only mode ▶ first asks for the notification permission.
+///
+/// On entry it checks the internet (offline → "no internet" end screen). Before
+/// ▶ the session also ends — good-night screen — when the limit is reached or
+/// nothing is left to pick (checked on entry and every tick), or with 🏠 / back.
 class StoryGridScreen extends ConsumerStatefulWidget {
   const StoryGridScreen({super.key, required this.run});
 
@@ -30,12 +39,25 @@ class StoryGridScreen extends ConsumerStatefulWidget {
 class _StoryGridScreenState extends ConsumerState<StoryGridScreen> {
   /// The internet check passed: the grid is shown and can be tapped.
   bool _ready = false;
-  bool _inPlayer = false;
+
+  /// ▶ was pressed: from now on the player (then the end screen) runs the sitting.
+  bool _playing = false;
   bool _ending = false;
+
+  /// The chosen stories, in the order they will play.
+  final List<Story> _queue = [];
 
   StoryRun get _run => widget.run;
 
   VoiceService get _voice => ref.read(voiceProvider);
+
+  /// How many stories may be picked; null for no cap (time limit).
+  int? get _cap => _run.session.storiesLeft;
+
+  bool get _full {
+    final cap = _cap;
+    return cap != null && _queue.length >= cap;
+  }
 
   @override
   void initState() {
@@ -59,16 +81,12 @@ class _StoryGridScreenState extends ConsumerState<StoryGridScreen> {
       return;
     }
     setState(() => _ready = true);
-    if (!_endIfDone()) _askToPick();
-  }
-
-  /// Elsa asks for a story — not while the app is in the background.
-  void _askToPick() {
-    if (StoryRun.appInForeground) unawaited(_voice.say('story_pick'));
+    // Elsa asks for stories — not while the app is in the background.
+    if (!_endIfDone() && StoryRun.appInForeground) unawaited(_voice.say('story_pick'));
   }
 
   void _onTick() {
-    if (!mounted || !_ready || _inPlayer || _ending) return;
+    if (!mounted || !_ready || _playing || _ending) return;
     _endIfDone();
   }
 
@@ -86,24 +104,37 @@ class _StoryGridScreenState extends ConsumerState<StoryGridScreen> {
 
   /// 🏠 or back: the session is over.
   void _home() {
-    if (_inPlayer) return;
+    if (_playing) return;
     _end(StoryEndReason.finished);
   }
 
-  Future<void> _open(Story s) async {
-    if (!_ready || _inPlayer || _ending) return;
-    _inPlayer = true;
+  /// Not picked and cannot be: the queue is full or the story is too long.
+  bool _blocked(Story s) => !_queue.contains(s) && (_full || !_run.session.canPick(s));
+
+  void _toggle(Story s) {
+    if (!_ready || _playing || _ending) return;
+    if (_queue.contains(s)) {
+      setState(() => _queue.remove(s));
+    } else if (_blocked(s)) {
+      unawaited(HapticFeedback.lightImpact());
+    } else {
+      setState(() => _queue.add(s));
+    }
+  }
+
+  Future<void> _play() async {
+    if (!_ready || _playing || _ending || _queue.isEmpty) return;
+    _playing = true;
     unawaited(_voice.stop());
-    _run.session.startStory(s);
+    // Listen only plays on with the screen off, with a media notification.
+    // A refusal is fine: the story still plays, just without the notification.
+    if (_run.setup.mode == StoryViewMode.listen) await ref.read(notificationPermissionProvider).request();
+    if (!mounted) return;
+    final queue = List<Story>.unmodifiable(_queue);
+    // The player ends the sitting itself: it replaces itself with the end screen.
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => StoryPlayerScreen(run: _run, story: s)));
-    if (!mounted) return;
-    _inPlayer = false;
-    if (_endIfDone()) return;
-    setState(() {});
-    // A story that failed already had Elsa ask for another one.
-    if (!_run.failedThisRun.contains(s.id)) _askToPick();
+    ).push(MaterialPageRoute<void>(builder: (_) => StoryPlayerScreen(run: _run, queue: queue)));
   }
 
   String _remaining() {
@@ -146,8 +177,30 @@ class _StoryGridScreenState extends ConsumerState<StoryGridScreen> {
                   ),
                   Expanded(
                     child: _ready
-                        ? _Grid(stories: _run.pickable, onTap: _open)
+                        ? _Grid(
+                            stories: [
+                              for (final s in _run.library.visible(topics: _run.setup.topics))
+                                if (!_run.failedThisRun.contains(s.id)) s,
+                            ],
+                            order: (s) {
+                              final i = _queue.indexOf(s);
+                              return i < 0 ? null : i + 1;
+                            },
+                            blocked: _blocked,
+                            onTap: _toggle,
+                          )
                         : const Center(child: CircularProgressIndicator(color: Colors.white)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: BigButton(
+                      key: const Key('story-play-queue'),
+                      emoji: '▶️',
+                      size: 80,
+                      ring: NoelColors.green,
+                      enabled: _ready && _queue.isNotEmpty,
+                      onTap: _play,
+                    ),
                   ),
                 ],
               ),
@@ -186,7 +239,7 @@ class _RemainingPill extends StatelessWidget {
 }
 
 class _Grid extends StatelessWidget {
-  const _Grid({required this.stories, required this.onTap});
+  const _Grid({required this.stories, required this.order, required this.blocked, required this.onTap});
 
   static const _pad = 12.0;
   static const _gap = 12.0;
@@ -195,6 +248,10 @@ class _Grid extends StatelessWidget {
   static const _titleHeight = 56.0;
 
   final List<Story> stories;
+
+  /// A story's place in the queue (1-based); null when not picked.
+  final int? Function(Story) order;
+  final bool Function(Story) blocked;
   final void Function(Story) onTap;
 
   @override
@@ -211,7 +268,10 @@ class _Grid extends StatelessWidget {
             mainAxisExtent: tileWidth * 9 / 16 + _titleHeight,
           ),
           itemCount: stories.length,
-          itemBuilder: (context, i) => _StoryCard(story: stories[i], onTap: () => onTap(stories[i])),
+          itemBuilder: (context, i) {
+            final s = stories[i];
+            return _StoryCard(story: s, order: order(s), dimmed: blocked(s), onTap: () => onTap(s));
+          },
         );
       },
     );
@@ -219,9 +279,15 @@ class _Grid extends StatelessWidget {
 }
 
 class _StoryCard extends StatelessWidget {
-  const _StoryCard({required this.story, required this.onTap});
+  const _StoryCard({required this.story, required this.order, required this.dimmed, required this.onTap});
 
   final Story story;
+
+  /// Place in the queue (1-based); null when not picked.
+  final int? order;
+
+  /// Cannot be picked now (queue full, or too long for the time left).
+  final bool dimmed;
   final VoidCallback onTap;
 
   /// Behind the 📖 while the thumbnail is missing. Exhaustive: a new topic must get a colour.
@@ -240,39 +306,70 @@ class _StoryCard extends StatelessWidget {
       color: _topicColor(story.topic),
       child: const Center(child: Text('📖', style: TextStyle(fontSize: 36))),
     );
+    final n = order;
     return GestureDetector(
       key: Key('story-${story.videoId}'),
       onTap: onTap,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3))],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Opacity(
+        opacity: dimmed ? 0.35 : 1,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Image.network(
-                story.thumbnailUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => fallback,
-                frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : fallback,
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: n != null ? Border.all(color: NoelColors.gold, width: 4) : null,
+                boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.network(
+                      story.thumbnailUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => fallback,
+                      frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : fallback,
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Text(
+                        story.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: NightColors.navy, fontSize: 15, fontWeight: FontWeight.bold, height: 1.2),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Text(
-                  story.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: NightColors.navy, fontSize: 15, fontWeight: FontWeight.bold, height: 1.2),
+            if (n != null)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  key: Key('story-order-${story.videoId}'),
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: NoelColors.gold,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: Text(
+                    '$n',
+                    style: const TextStyle(color: NightColors.navy, fontSize: 22, fontWeight: FontWeight.w900),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

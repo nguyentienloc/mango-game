@@ -44,14 +44,14 @@ void main() {
     WidgetTester tester, {
     required MemoryStoryStore store,
     List<Story> bundled = _stories,
-    FakeBackgroundPlayback? background,
+    FakeNotificationPermission? permission,
   }) async {
     await tester.pumpWidget(
       testApp(
         content: withStories(content, bundled),
         tts: FakeTts(),
         stories: store,
-        backgroundPlayback: background,
+        notificationPermission: permission,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -169,70 +169,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  group('🔒 keep playing with the screen off', () {
-    final background = find.byKey(const Key('story-background'));
-
-    bool switchOn(WidgetTester tester) => tester.widget<SwitchListTile>(background).value;
-
-    Future<void> start(WidgetTester tester) async {
-      await scrollTo(tester, _start);
-      await tester.tap(_start);
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 250));
-      }
+  testWidgets('no screen-off switch any more, and Bắt đầu asks for no permission', (tester) async {
+    final store = MemoryStoryStore();
+    final permission = FakeNotificationPermission();
+    await pumpSetup(tester, store: store, permission: permission);
+    await scrollTo(tester, _start);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('🔒 Vẫn phát khi tắt màn hình'), findsNothing);
+    await tester.tap(_start);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
     }
-
-    testWidgets('on by default for listen only; turned off it is saved and no permission is asked', (tester) async {
-      final store = MemoryStoryStore();
-      final bg = FakeBackgroundPlayback();
-      await pumpSetup(tester, store: store, background: bg);
-      await scrollTo(tester, background);
-      expect(find.text('🔒 Vẫn phát khi tắt màn hình'), findsOneWidget);
-      expect(switchOn(tester), isTrue);
-      await tester.tap(background);
-      await tester.pumpAndSettle();
-      expect(switchOn(tester), isFalse);
-      await start(tester);
-      expect((await store.lastSetup()).backgroundPlay, isFalse);
-      expect(bg.permissionRequests, 0);
-      expect(find.byType(StoryGridScreen), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('switching the mode sets the switch to that mode\'s default; it can still be flipped', (tester) async {
-      final store = MemoryStoryStore();
-      await pumpSetup(tester, store: store);
-      await scrollTo(tester, find.text('🎬 Xem video'));
-      await tester.tap(find.text('🎬 Xem video'));
-      await tester.pumpAndSettle();
-      await scrollTo(tester, background);
-      expect(switchOn(tester), isFalse);
-      await tester.tap(background);
-      await tester.pumpAndSettle();
-      expect(switchOn(tester), isTrue);
-      await start(tester);
-      expect(await store.lastSetup(), const StorySetup(mode: StoryViewMode.watch, backgroundPlay: true));
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('loads the saved choice', (tester) async {
-      final store = MemoryStoryStore();
-      await store.saveSetup(const StorySetup(backgroundPlay: false));
-      await pumpSetup(tester, store: store);
-      await scrollTo(tester, background);
-      expect(switchOn(tester), isFalse);
-    });
-
-    testWidgets('Bắt đầu with it on asks for the notification permission; a refusal still starts', (tester) async {
-      final store = MemoryStoryStore();
-      final bg = FakeBackgroundPlayback(grant: false);
-      await pumpSetup(tester, store: store, background: bg);
-      await start(tester);
-      expect(bg.permissionRequests, 1);
-      expect((await store.lastSetup()).backgroundPlay, isTrue);
-      expect(find.byType(StoryGridScreen), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
+    expect(find.byType(StoryGridScreen), findsOneWidget);
+    expect(permission.requests, 0, reason: 'asked on ▶ in the grid instead');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('an empty library says how to add stories and Bắt đầu is off', (tester) async {
@@ -270,7 +220,7 @@ void main() {
     await tester.tap(find.text('Thời gian'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await scrollTo(tester, find.byKey(const Key('story-background')));
+    await scrollTo(tester, find.text('🎬 Xem video'));
     expect(tester.takeException(), isNull);
     await scrollTo(tester, _start);
     expect(tester.getRect(_start).bottom, lessThanOrEqualTo(640));

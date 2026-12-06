@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xoai_castle/app/animation_flags.dart';
 import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/models.dart';
+import 'package:xoai_castle/features/story/night_sky.dart';
 import 'package:xoai_castle/features/story/story_end_screen.dart';
 import 'package:xoai_castle/features/story/story_grid_screen.dart';
 import 'package:xoai_castle/features/story/story_library.dart';
@@ -12,6 +14,7 @@ import 'package:xoai_castle/features/story/story_models.dart';
 import 'package:xoai_castle/features/story/story_player.dart';
 import 'package:xoai_castle/features/story/story_player_screen.dart';
 import 'package:xoai_castle/features/story/story_run.dart';
+import 'package:xoai_castle/shared/big_button.dart';
 
 import '../../support/fakes.dart';
 import '../../support/test_app.dart';
@@ -21,34 +24,52 @@ const _bye = 'Hết giờ nghe chuyện rồi, Xoài ngủ ngon nhé!';
 const _error = 'Truyện này chưa mở được, Xoài chọn truyện khác nha!';
 const _offline = 'Cần có mạng để nghe chuyện nha!';
 
+const _a = 'aaaaaaaaaaa';
+const _b = 'bbbbbbbbbbb';
+const _c = 'ccccccccccc';
+const _d = 'ddddddddddd';
+
 const _stories = [
-  Story(videoId: 'aaaaaaaaaaa', title: 'Tấm Cám', topic: StoryTopic.fairyVi, duration: Duration(minutes: 10)),
-  Story(videoId: 'bbbbbbbbbbb', title: 'Cô bé quàng khăn đỏ', topic: StoryTopic.fairyVi, duration: Duration(minutes: 8)),
-  Story(videoId: 'ccccccccccc', title: 'Elsa và Anna đi trượt băng trên hồ', topic: StoryTopic.princess),
-  Story(videoId: 'ddddddddddd', title: 'The Little Mermaid', topic: StoryTopic.english, duration: Duration(minutes: 12)),
+  Story(videoId: _a, title: 'Tấm Cám', topic: StoryTopic.fairyVi, duration: Duration(minutes: 10)),
+  Story(videoId: _b, title: 'Cô bé quàng khăn đỏ', topic: StoryTopic.fairyVi, duration: Duration(minutes: 8)),
+  Story(videoId: _c, title: 'Elsa và Anna đi trượt băng trên hồ', topic: StoryTopic.princess),
+  Story(videoId: _d, title: 'The Little Mermaid', topic: StoryTopic.english, duration: Duration(minutes: 12)),
 ];
 
+const _watch = StorySetup(mode: StoryViewMode.watch);
+
 Finder _card(String videoId) => find.byKey(Key('story-$videoId'));
+Finder _order(String videoId) => find.byKey(Key('story-order-$videoId'));
 final _home = find.byKey(const Key('story-home'));
+final _next = find.byKey(const Key('story-next'));
 final _gridHome = find.byKey(const Key('story-grid-home'));
+final _playQueue = find.byKey(const Key('story-play-queue'));
 final _playPause = find.byKey(const Key('story-playpause'));
 final _remaining = find.byKey(const Key('story-remaining'));
 
 class _Env {
-  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.bg);
+  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.dimmer, this.permission);
 
   final FakeTts tts;
   final FakeStoryPlayers players;
   final FakeScreenAwake awake;
   final FakeConnectivityProbe probe;
   final StoryRun run;
-  final FakeBackgroundPlayback bg;
+  final FakeScreenDimmer dimmer;
+  final FakeNotificationPermission permission;
 
   FakeStoryPlayer get player => players.last;
 
   int said(String text) => tts.texts.where((t) => t == text).length;
 
   String get remaining => (find.byKey(const Key('story-remaining')).evaluate().single.widget as Text).data!;
+
+  /// The badge number on a picked card, or null.
+  String? order(String videoId) {
+    final badge = _order(videoId).evaluate();
+    if (badge.isEmpty) return null;
+    return (find.descendant(of: _order(videoId), matching: find.byType(Text)).evaluate().single.widget as Text).data;
+  }
 }
 
 void main() {
@@ -73,12 +94,14 @@ void main() {
     bool online = true,
     List<Story> stories = _stories,
     DateTime Function()? now,
+    bool grant = true,
   }) async {
     final tts = FakeTts();
     final players = FakeStoryPlayers();
     final awake = FakeScreenAwake();
     final probe = FakeConnectivityProbe(isOnline: online);
-    final bg = FakeBackgroundPlayback();
+    final dimmer = FakeScreenDimmer();
+    final permission = FakeNotificationPermission(grant: grant);
     final run = StoryRun(
       setup: setup,
       library: StoryLibrary(bundled: stories, user: const [], hidden: const {}),
@@ -91,7 +114,8 @@ void main() {
         storyPlayer: players.create,
         connectivity: probe,
         screenAwake: awake,
-        backgroundPlayback: bg,
+        screenDimmer: dimmer,
+        notificationPermission: permission,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -105,11 +129,22 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await settle(tester);
-    return _Env(tts, players, awake, probe, run, bg);
+    return _Env(tts, players, awake, probe, run, dimmer, permission);
   }
 
-  Future<void> openStory(WidgetTester tester, _Env env, String videoId) async {
-    await tester.tap(_card(videoId));
+  Future<void> pick(WidgetTester tester, List<String> ids) async {
+    for (final id in ids) {
+      await tester.ensureVisible(_card(id));
+      await tester.pump();
+      await tester.tap(_card(id));
+      await tester.pump();
+    }
+  }
+
+  /// Picks [ids] in order and presses ▶: the player is up with the first one loading.
+  Future<void> play(WidgetTester tester, _Env env, List<String> ids) async {
+    await pick(tester, ids);
+    await tester.tap(_playQueue);
     await settle(tester);
     expect(find.byType(StoryPlayerScreen), findsOneWidget);
   }
@@ -136,7 +171,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.byType(StoryEndScreen), findsNothing);
-    expect(find.byType(StoryGridScreen), findsNothing);
+    expect(find.byType(StoryGridScreen, skipOffstage: false), findsNothing);
+    expect(find.byType(StoryPlayerScreen, skipOffstage: false), findsNothing);
     expect(find.text('open'), findsOneWidget);
   }
 
@@ -152,7 +188,106 @@ void main() {
     }
   }
 
-  testWidgets('count 2: two stories end naturally, then good night and back home', (tester) async {
+  ValueNotifier<bool> snowHidden(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(StoryGridScreen, skipOffstage: false))).read(snowfallHiddenProvider);
+
+  group('picking a playlist', () {
+    testWidgets('badges number the cards in tap order; tapping one again takes it out and the rest renumber', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 60), StoryOverrun.finish)));
+      expect(env.order(_a), isNull);
+      await pick(tester, [_c, _a, _d]);
+      expect([env.order(_c), env.order(_a), env.order(_d)], ['1', '2', '3']);
+      expect(env.order(_b), isNull);
+      await pick(tester, [_c]);
+      expect(env.order(_c), isNull);
+      expect([env.order(_a), env.order(_d)], ['1', '2']);
+      await pick(tester, [_c]);
+      expect([env.order(_a), env.order(_d), env.order(_c)], ['1', '2', '3']);
+      expect(find.byType(StoryPlayerScreen), findsNothing, reason: 'picking plays nothing yet');
+      expect(env.players.players, isEmpty);
+    });
+
+    testWidgets('count limit: no more than that many; the other cards dim and a tap only buzzes', (tester) async {
+      final haptics = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      double opacity(String id) =>
+          tester.widget<Opacity>(find.descendant(of: _card(id), matching: find.byType(Opacity)).first).opacity;
+
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(2)));
+      expect(opacity(_c), 1);
+      await pick(tester, [_a, _b]);
+      expect(opacity(_c), lessThan(0.5));
+      expect(opacity(_d), lessThan(0.5));
+      expect(opacity(_a), 1, reason: 'picked cards stay bright');
+      await pick(tester, [_c]);
+      expect(env.order(_c), isNull);
+      expect(haptics, ['HapticFeedbackType.lightImpact']);
+      // Taking one out frees a place.
+      await pick(tester, [_a, _c]);
+      expect([env.order(_b), env.order(_c)], ['1', '2']);
+      expect(haptics, hasLength(1));
+    });
+
+    testWidgets('▶ is off while nothing is picked', (tester) async {
+      final env = await pumpGrid(tester);
+      expect(tester.widget<BigButton>(_playQueue).enabled, isFalse);
+      await tester.tap(_playQueue);
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsNothing);
+      expect(env.players.players, isEmpty);
+      await pick(tester, [_a]);
+      expect(tester.widget<BigButton>(_playQueue).enabled, isTrue);
+      await pick(tester, [_a]);
+      expect(tester.widget<BigButton>(_playQueue).enabled, isFalse);
+    });
+
+    testWidgets('time limit: any number can be picked, but a story too long for the time left is dimmed', (tester) async {
+      const long = Story(videoId: 'eeeeeeeeeee', title: 'Dài', topic: StoryTopic.other, duration: Duration(minutes: 25));
+      final env = await pumpGrid(
+        tester,
+        setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)),
+        stories: [..._stories, long],
+      );
+      await pick(tester, [_a, _b, _c, _d]);
+      expect(env.order(_d), '4');
+      await pick(tester, ['eeeeeeeeeee']);
+      expect(env.order('eeeeeeeeeee'), isNull, reason: '25 min > 10 min left + 10');
+    });
+
+    testWidgets('the grid shows a card for a story of every topic (thumbnail fallback included)', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final stories = [
+        for (final (i, t) in StoryTopic.values.indexed)
+          Story(videoId: '$i'.padRight(11, 'z'), title: t.label, topic: t, duration: const Duration(minutes: 5)),
+      ];
+      await pumpGrid(tester, stories: stories);
+      expect(tester.takeException(), isNull);
+      for (final s in stories) {
+        expect(_card(s.videoId), findsOneWidget, reason: s.topic.name);
+        expect(find.descendant(of: _card(s.videoId), matching: find.text('📖')), findsOneWidget, reason: 'fallback colour for ${s.topic.name}');
+      }
+    });
+
+    testWidgets('a double tap on ▶ opens one player', (tester) async {
+      final env = await pumpGrid(tester);
+      await pick(tester, [_a]);
+      final button = tester.widget<BigButton>(_playQueue);
+      button.onTap();
+      button.onTap();
+      await settle(tester);
+      expect(env.players.players, hasLength(1));
+      expect(env.permission.requests, 1);
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('count 2: the whole playlist plays in order without the grid, then good night and back home', (tester) async {
     final env = await pumpGrid(tester);
     expect(env.probe.checks, 1);
     expect(env.said(_pick), 1);
@@ -161,88 +296,153 @@ void main() {
       expect(_card(s.videoId), findsOneWidget);
     }
 
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    expect(env.player.loaded, ['aaaaaaaaaaa']);
+    await play(tester, env, [_b, _a]);
+    expect(env.players.players, hasLength(1));
+    expect(env.player.loaded, [_b], reason: 'in the order picked');
     expect(env.player.controls, isFalse);
     expect(env.player.volumes, [100]);
-    expect(env.awake.on, isTrue);
-    expect(env.tts.calls, contains('stop'), reason: 'Elsa stops talking when the story starts');
+    expect(env.tts.calls, contains('stop'), reason: 'Elsa stops talking when the playlist starts');
+    expect(env.run.session.current?.videoId, _b);
     await emit(tester, env, StoryPlayerState.playing);
     expect(env.run.isPlaying, isTrue);
     expect(find.text('⏸️'), findsOneWidget);
     await emit(tester, env, StoryPlayerState.ended);
     await settle(tester);
 
-    expect(find.byType(StoryPlayerScreen), findsNothing);
-    expect(env.players.players.first.disposed, isTrue);
-    expect(env.awake.on, isFalse);
-    expect(env.run.isPlaying, isFalse);
-    expect(env.remaining, 'Còn 1 truyện');
-    expect(env.said(_pick), 2, reason: 'back on the grid Elsa asks again');
+    expect(find.byType(StoryPlayerScreen), findsOneWidget, reason: 'straight on to the next story');
+    expect(find.byType(StoryGridScreen), findsNothing);
+    expect(env.players.players, hasLength(1), reason: 'the same player loads the next story');
+    expect(env.player.loaded, [_b, _a]);
+    expect(env.player.volumes, [100, 100]);
+    expect(env.run.session.listened, 1);
+    expect(env.run.session.current?.videoId, _a);
+    expect(env.said(_pick), 1, reason: 'Elsa does not ask again between stories');
+    expect(find.descendant(of: find.byKey(const Key('story-listen-cover')), matching: find.text('Tấm Cám')), findsOneWidget);
 
-    await openStory(tester, env, 'bbbbbbbbbbb');
     await emit(tester, env, StoryPlayerState.playing);
     await emit(tester, env, StoryPlayerState.ended);
     await settle(tester);
+    expect(env.run.session.listened, 2);
+    await expectEndThenHome(tester, env, _bye);
+    expect(env.player.disposed, isTrue);
+    expect(env.run.isPlaying, isFalse);
+  });
+
+  testWidgets('the playlist ends when it runs out, even with stories left in the limit', (tester) async {
+    final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+    await play(tester, env, [_a]);
+    await emit(tester, env, StoryPlayerState.playing);
+    await emit(tester, env, StoryPlayerState.ended);
+    await settle(tester);
+    expect(env.run.session.listened, 1);
     await expectEndThenHome(tester, env, _bye);
   });
 
-  testWidgets('the grid shows a card for a story of every topic (thumbnail fallback included)', (tester) async {
-    tester.view.physicalSize = const Size(800, 4000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final stories = [
-      for (final (i, t) in StoryTopic.values.indexed)
-        Story(videoId: '$i'.padRight(11, 'z'), title: t.label, topic: t, duration: const Duration(minutes: 5)),
-    ];
-    await pumpGrid(tester, stories: stories);
-    expect(tester.takeException(), isNull);
-    for (final s in stories) {
-      expect(_card(s.videoId), findsOneWidget, reason: s.topic.name);
-      expect(find.descendant(of: _card(s.videoId), matching: find.text('📖')), findsOneWidget, reason: 'fallback colour for ${s.topic.name}');
-    }
+  group('⏭ and 🏠', () {
+    testWidgets('⏭ under 60 s: the story does not count and the next one plays', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.tap(_next);
+      await tester.pump();
+      await tester.pump();
+      expect(env.run.session.listened, 0);
+      expect(env.player.loaded, [_a, _b]);
+      expect(env.run.session.current?.videoId, _b);
+      expect(env.run.session.currentPlayed, Duration.zero);
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+    });
+
+    testWidgets('⏭ after 60 s of play counts the story', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(seconds: 61));
+      await tester.tap(_next);
+      await tester.pump();
+      expect(env.run.session.listened, 1);
+      expect(env.run.session.current?.videoId, _b);
+    });
+
+    testWidgets('⏭ on the last story ends the sitting and stops the sound', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.tap(_next);
+      await tester.pump();
+      expect(env.player.pauses, 1);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('🏠 in the player pauses, ends the sitting (a story left after 30 s is not used up) and says good night', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.tap(_home);
+      expect(env.player.pauses, 1);
+      expect(env.run.session.listened, 0);
+      expect(env.run.session.current, isNull);
+      await settle(tester);
+      expect(find.byType(StoryGridScreen), findsNothing, reason: 'not back to the grid');
+      expect(env.player.loaded, [_a]);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('the back gesture in the player is 🏠', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(env.run.session.current, isNull);
+      await expectEndThenHome(tester, env, _bye);
+    });
   });
 
-  testWidgets('leaving a story after 30 s with 🏠 does not use up a story', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
+  group('a story that fails', () {
+    testWidgets('Elsa says so, it is skipped without using up a story, and the next one plays on a new player', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.error);
+      expect(env.tts.texts.last, _error);
+      await settle(tester);
+      expect(env.players.players, hasLength(2));
+      expect(env.players.players.first.disposed, isTrue);
+      expect(env.player.loaded, [_b]);
+      expect(env.player.audioOnly, isTrue);
+      expect(env.run.failedThisRun, {'yt:$_a'});
+      expect(env.run.session.listened, 0);
+      expect(env.run.session.current?.videoId, _b);
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(env.run.session.listened, 1);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('the last one failing ends the sitting', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.error);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.said(_error), 1);
+      expect(env.players.players.every((p) => p.disposed), isTrue);
+    });
+  });
+
+  testWidgets('a story in the playlist that no longer fits the time left is skipped', (tester) async {
+    final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 15), StoryOverrun.finish)));
+    await play(tester, env, [_a, _d, _b]);
     await emit(tester, env, StoryPlayerState.playing);
-    await tester.pump(const Duration(seconds: 30));
-    expect(env.run.session.currentPlayed, greaterThanOrEqualTo(const Duration(seconds: 29)));
-    await tester.tap(_home);
-    await settle(tester);
-    expect(find.byType(StoryGridScreen), findsOneWidget);
-    expect(find.byType(StoryPlayerScreen), findsNothing);
-    expect(env.run.session.listened, 0);
-    expect(env.run.session.current, isNull);
-    expect(env.remaining, 'Còn 2 truyện');
-    expect(env.said(_pick), 2);
-  });
-
-  testWidgets('the back gesture in the player is 🏠: back to the grid, the session goes on', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.binding.handlePopRoute();
-    await settle(tester);
-    expect(find.byType(StoryGridScreen), findsOneWidget);
-    expect(env.run.session.current, isNull);
-    expect(env.remaining, 'Còn 2 truyện');
-  });
-
-  testWidgets('a story that fails: Elsa says so, it leaves the grid and no story is used up', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.error);
-    expect(env.tts.texts.last, _error);
-    await settle(tester);
-    expect(find.byType(StoryGridScreen), findsOneWidget);
-    expect(find.byType(StoryPlayerScreen), findsNothing);
-    expect(_card('aaaaaaaaaaa'), findsNothing);
-    expect(_card('bbbbbbbbbbb'), findsOneWidget);
-    expect(env.run.failedThisRun, {'yt:aaaaaaaaaaa'});
-    expect(env.remaining, 'Còn 2 truyện');
-    expect(env.said(_pick), 1, reason: 'the error phrase already asks for another story');
+    await tester.pump(const Duration(minutes: 13));
+    await emit(tester, env, StoryPlayerState.ended);
+    // 2 minutes left: 12 > 2 + 10 is skipped, 8 fits.
+    expect(env.player.loaded, [_a, _b]);
   });
 
   testWidgets('offline: Elsa says the internet is needed and goes back home', (tester) async {
@@ -266,59 +466,75 @@ void main() {
     await expectEndThenHome(tester, env, _bye);
   });
 
-  testWidgets('a double tap on a card opens one story', (tester) async {
-    final env = await pumpGrid(tester);
-    // Two taps before the player route is up (a real second tap could land during the push).
-    final card = tester.widget<GestureDetector>(_card('aaaaaaaaaaa'));
-    card.onTap!();
-    card.onTap!();
-    await settle(tester);
-    expect(env.players.players, hasLength(1));
-    expect(find.byType(StoryPlayerScreen), findsOneWidget);
+  group('time limit mid-playlist', () {
+    testWidgets('time 10 min + stop now: at the limit the sound fades to 0, then good night (the rest never plays)', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+      expect(env.remaining, 'Còn 10 phút');
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 10));
+      expect(env.player.pauses, 0, reason: 'still fading');
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.player.volumes, [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0]);
+      expect(env.player.pauses, 1);
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsNothing);
+      expect(env.player.loaded, [_a]);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('time + finish: the story playing at the limit plays on; when it ends no next one, good night', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)));
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 11));
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+      expect(env.player.volumes, [100]);
+      expect(env.player.pauses, 0);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(env.player.loaded, [_a]);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('time + finish: a story is cut 10 minutes past the limit', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)));
+      await play(tester, env, [_c]); // length unknown
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 20));
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.player.volumes.last, 0);
+      expect(env.player.pauses, 1);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('time + stop now while the story is still loading: it is paused anyway', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+      await play(tester, env, [_a]);
+      await tester.pump(const Duration(minutes: 10));
+      expect(env.player.pauses, 1);
+      expect(env.player.volumes, [100], reason: 'nothing to fade');
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('count mode: a story still playing after 60 minutes is cut, then good night', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(5)));
+      await play(tester, env, [_c, _a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 60));
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.player.pauses, 1);
+      await settle(tester);
+      expect(env.player.loaded, [_c]);
+      await expectEndThenHome(tester, env, _bye);
+    });
   });
 
-  testWidgets('time 10 min + stop now: at the limit the sound fades to 0, then good night', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
-    expect(env.remaining, 'Còn 10 phút');
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.pump(const Duration(minutes: 10));
-    expect(env.player.pauses, 0, reason: 'still fading');
-    await tester.pump(const Duration(seconds: 6));
-    expect(env.player.volumes, [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0]);
-    expect(env.player.pauses, 1);
-    await settle(tester);
-    expect(find.byType(StoryPlayerScreen), findsNothing);
-    await expectEndThenHome(tester, env, _bye);
-  });
-
-  testWidgets('time + finish: the story playing at the limit plays on, then good night when it ends', (tester) async {
+  testWidgets('time runs out while still picking: good night', (tester) async {
     final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)));
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.pump(const Duration(minutes: 11));
-    expect(find.byType(StoryPlayerScreen), findsOneWidget);
-    expect(env.player.volumes, [100]);
-    expect(env.player.pauses, 0);
-    await emit(tester, env, StoryPlayerState.ended);
-    await settle(tester);
-    await expectEndThenHome(tester, env, _bye);
-  });
-
-  testWidgets('time + finish: a story is cut 10 minutes past the limit', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)));
-    await openStory(tester, env, 'ccccccccccc'); // length unknown
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.pump(const Duration(minutes: 20));
-    await tester.pump(const Duration(seconds: 6));
-    expect(env.player.volumes.last, 0);
-    expect(env.player.pauses, 1);
-    await settle(tester);
-    await expectEndThenHome(tester, env, _bye);
-  });
-
-  testWidgets('time runs out while on the grid: good night', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish)));
+    await pick(tester, [_a]);
     await tester.pump(const Duration(seconds: 30));
     expect(env.remaining, 'Còn 10 phút', reason: 'minutes round up');
     await tester.pump(const Duration(seconds: 40));
@@ -328,111 +544,380 @@ void main() {
     await expectEndThenHome(tester, env, _bye);
   });
 
-  testWidgets('backgroundPlay off: in the background the video pauses and the clock stops; back in front it waits for ▶', (tester) async {
-    final env = await pumpGrid(
-      tester,
-      setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish), backgroundPlay: false),
-    );
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    final before = env.run.session.elapsed;
-    // The engine reports every step on the way out and back in.
-    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-      tester.binding.handleAppLifecycleStateChanged(s);
-    }
-    await tester.pump(const Duration(minutes: 5));
-    expect(env.player.pauses, 1);
-    expect(env.run.isPlaying, isFalse);
-    expect(env.run.session.elapsed, before);
-    expect(env.player.backgroundPlay, isFalse);
-    expect(env.bg.starts, isEmpty, reason: 'no foreground service without backgroundPlay');
-    for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
-      tester.binding.handleAppLifecycleStateChanged(s);
-    }
-    await tester.pump(const Duration(seconds: 2));
-    expect(env.player.plays, 0);
-    expect(find.text('▶️'), findsOneWidget);
-    await tester.tap(_playPause);
-    await tester.pump();
-    expect(env.player.plays, 1);
-    expect(env.run.isPlaying, isTrue);
-    await tester.tap(_playPause);
-    await tester.pump();
-    expect(env.player.pauses, 2);
+  group('listen only: audio player and a dark screen', () {
+    testWidgets('audio-only player, no wakelock, dimmed on entry and restored on leaving', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      expect(env.player.audioOnly, isTrue);
+      expect(env.awake.enables, 0, reason: 'the screen goes off by itself');
+      expect(env.dimmer.dimmed, isTrue);
+      expect(env.dimmer.dims, 1);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(env.dimmer.dims, 1, reason: 'stays dim between stories');
+      expect(env.dimmer.restores, 0);
+      await tester.tap(_home);
+      await tester.pump();
+      expect(env.dimmer.dimmed, isFalse);
+      expect(env.dimmer.restores, 1);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.dimmer.restores, 1);
+      expect(env.awake.enables, 0);
+    });
+
+    testWidgets('black, Elsa and the title faint, no stars, no snow; the buttons faint but there', (tester) async {
+      final env = await pumpGrid(tester);
+      expect(snowHidden(tester).value, isFalse);
+      await play(tester, env, [_a]);
+      final cover = find.byKey(const Key('story-listen-cover'));
+      expect(cover, findsOneWidget);
+      expect(tester.widget<ColoredBox>(find.descendant(of: cover, matching: find.byType(ColoredBox)).first).color, Colors.black);
+      expect(find.descendant(of: find.byType(StoryPlayerScreen), matching: find.byType(NightSky)), findsNothing);
+      final faint = find.ancestor(of: find.text('Tấm Cám'), matching: find.byType(Opacity));
+      expect(tester.widget<Opacity>(faint.first).opacity, inInclusiveRange(0.25, 0.35));
+      final title = tester.widget<Text>(find.text('Tấm Cám'));
+      expect(title.style!.color, isNot(Colors.white));
+      expect(snowHidden(tester).value, isTrue);
+      final controls = tester.widget<Opacity>(find.byKey(const Key('story-dim-controls')));
+      expect(controls.opacity, inInclusiveRange(0.45, 0.6));
+      for (final b in [_home, _playPause, _next]) {
+        expect(find.descendant(of: find.byKey(const Key('story-dim-controls')), matching: b), findsOneWidget);
+      }
+      await tester.tap(_home);
+      await tester.pump();
+      expect(snowHidden(tester).value, isFalse);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+    });
+
+    testWidgets('▶ asks for the notification permission first; a refusal still plays', (tester) async {
+      final env = await pumpGrid(tester, grant: false);
+      await play(tester, env, [_a]);
+      expect(env.permission.requests, 1);
+      expect(env.player.loaded, [_a]);
+    });
+
+    testWidgets('the story plays on in the background and the clock goes on', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 30), StoryOverrun.finish)));
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      final before = env.run.session.elapsed;
+      goAway(tester);
+      await tester.pump(const Duration(minutes: 1));
+      expect(env.player.pauses, 0);
+      expect(env.run.isPlaying, isTrue);
+      expect(env.run.session.elapsed - before, const Duration(minutes: 1));
+      expect(env.run.session.currentPlayed, greaterThanOrEqualTo(const Duration(minutes: 1)));
+      comeBack(tester);
+      await tester.pump();
+      expect(env.player.plays, 0, reason: 'never paused, so nothing to resume');
+      expect(find.text('⏸️'), findsOneWidget);
+    });
+
+    testWidgets('a story that ends in the background: the next one starts there, Elsa stays quiet', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await tester.pump(const Duration(seconds: 30));
+      await emit(tester, env, StoryPlayerState.ended);
+      expect(env.player.loaded, [_a, _b]);
+      expect(env.run.isLoading, isTrue);
+      final before = env.run.session.elapsed;
+      await tester.pump(const Duration(seconds: 10));
+      expect(env.run.session.elapsed - before, const Duration(seconds: 10), reason: 'loading counts in the background');
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(env.player.pauses, 0);
+      expect(env.said(_pick), 1);
+      comeBack(tester);
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+    });
+
+    testWidgets('a story that fails in the background: Elsa says nothing and the next one starts', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      goAway(tester);
+      await tester.pump();
+      await emit(tester, env, StoryPlayerState.error);
+      await tester.pump();
+      expect(env.said(_error), 0);
+      expect(env.players.players, hasLength(2));
+      expect(env.player.loaded, [_b]);
+    });
+
+    testWidgets('the last story fails in the background: good night once back, nothing said while away', (tester) async {
+      final env = await pumpGrid(tester, stories: [_stories.first]);
+      await play(tester, env, [_a]);
+      goAway(tester);
+      await tester.pump();
+      await emit(tester, env, StoryPlayerState.error);
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.said(_error), 0);
+      expect(env.run.failedThisRun, {'yt:$_a'});
+      expect(env.dimmer.dimmed, isFalse);
+      comeBack(tester);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.said(_error), 0);
+    });
+
+    testWidgets('time + stop now runs out in the background: fade, stop; good night once back', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 6));
+      expect(env.player.volumes, [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0]);
+      expect(env.player.pauses, 1);
+      expect(env.run.isPlaying, isFalse);
+      expect(env.run.session.current, isNull);
+      expect(env.player.loaded, [_a]);
+      expect(env.said(_bye), 0, reason: 'Elsa says nothing in the background');
+      comeBack(tester);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('count limit: the last story ends in the background; good night once back', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(1)));
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await tester.pump(const Duration(minutes: 2));
+      await emit(tester, env, StoryPlayerState.ended);
+      await tester.pump(const Duration(seconds: 1));
+      expect(env.run.session.listened, 1);
+      expect(env.run.isPlaying, isFalse);
+      expect(env.player.loaded, [_a], reason: 'no next story');
+      comeBack(tester);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('paused in the background: 10 minutes later the sitting has expired', (tester) async {
+      var now = DateTime(2026, 11, 3, 20);
+      final env = await pumpGrid(tester, now: () => now);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      now = now.add(const Duration(minutes: 30));
+      await tester.pump(const Duration(seconds: 5));
+      await emit(tester, env, StoryPlayerState.paused);
+      final elapsed = env.run.session.elapsed;
+      await tester.pump(const Duration(minutes: 1));
+      expect(env.run.session.elapsed, elapsed, reason: 'paused in the background: the clock stands');
+      now = now.add(const Duration(minutes: 10));
+      comeBack(tester);
+      await tester.pump();
+      expect(env.player.volumes, [100], reason: 'no fade');
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsNothing);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('playing in the background for longer than 10 minutes does not expire the sitting', (tester) async {
+      var now = DateTime(2026, 11, 3, 20);
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)), now: () => now);
+      await play(tester, env, [_c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      now = now.add(const Duration(minutes: 25));
+      await tester.pump(const Duration(seconds: 5));
+      comeBack(tester);
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+      expect(env.run.expired, isFalse);
+    });
+
+    testWidgets('a story that finishes loading in the background plays on', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a]);
+      goAway(tester);
+      await tester.pump();
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(env.player.pauses, 0);
+      expect(env.run.isPlaying, isTrue);
+    });
+
+    testWidgets('stuck buffering in the background: the clock goes on; after 2 minutes pause; 10 minutes later the sitting ends', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await tester.pump(const Duration(seconds: 10));
+      await emit(tester, env, StoryPlayerState.loading);
+      final before = env.run.session.elapsed;
+      await tester.pump(const Duration(minutes: 1));
+      expect(env.run.session.elapsed - before, greaterThanOrEqualTo(const Duration(seconds: 59)), reason: 'buffering counts');
+      expect(env.player.pauses, 0);
+      await tester.pump(const Duration(seconds: 62));
+      expect(env.player.pauses, 1, reason: 'stuck for 2 minutes: paused');
+      expect(env.run.isLoading, isFalse);
+      final stalledAt = env.run.session.elapsed;
+      await tester.pump(const Duration(minutes: 9));
+      expect(env.run.session.elapsed, stalledAt, reason: 'the clock stands once stalled');
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+      await tester.pump(const Duration(minutes: 1, seconds: 2));
+      expect(env.run.expired, isTrue, reason: 'expired from the timer while still away');
+      expect(env.run.session.current, isNull, reason: 'the story was stopped');
+      comeBack(tester);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
+
+    testWidgets('stalled in the background, back in front ▶ tries again', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
+      await play(tester, env, [_c]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await emit(tester, env, StoryPlayerState.loading);
+      await tester.pump(const Duration(minutes: 2, seconds: 2));
+      comeBack(tester);
+      await settle(tester);
+      expect(find.text('▶️'), findsOneWidget);
+      await tester.tap(_playPause);
+      await tester.pump();
+      await tester.pump();
+      expect(env.player.plays, 1);
+      expect(env.run.isPlaying, isTrue);
+    });
+
+    testWidgets('time + stop now still cuts a story that is buffering in the background', (tester) async {
+      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump(const Duration(minutes: 9, seconds: 30));
+      goAway(tester);
+      await emit(tester, env, StoryPlayerState.loading);
+      await tester.pump(const Duration(seconds: 40));
+      expect(env.player.pauses, 1);
+      expect(env.player.volumes, [100], reason: 'nothing playing to fade');
+      expect(env.run.session.current, isNull);
+      comeBack(tester);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
   });
 
-  testWidgets('the snow holds still while the video plays and falls again after', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    final paused = ProviderScope.containerOf(tester.element(find.byType(StoryPlayerScreen))).read(snowfallPausedProvider);
-    expect(paused.value, isFalse, reason: 'still loading');
-    await emit(tester, env, StoryPlayerState.playing);
-    expect(paused.value, isTrue);
-    await emit(tester, env, StoryPlayerState.paused);
-    expect(paused.value, isFalse);
-    await emit(tester, env, StoryPlayerState.playing);
-    expect(paused.value, isTrue);
-    await tester.tap(_home);
-    await settle(tester);
-    expect(find.byType(StoryPlayerScreen), findsNothing);
-    expect(paused.value, isFalse);
+  group('video', () {
+    testWidgets('the YouTube view, the screen kept on, nothing dimmed, no permission asked', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a, _b]);
+      expect(env.player.audioOnly, isFalse);
+      expect(env.awake.on, isTrue);
+      expect(env.dimmer.dims, 0);
+      expect(env.permission.requests, 0);
+      expect(find.byKey(const Key('story-listen-cover')), findsNothing);
+      expect(find.byKey(const Key('fake-story-video')), findsOneWidget);
+      expect(snowHidden(tester).value, isFalse);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(env.awake.on, isTrue, reason: 'still on between stories');
+      await tester.tap(_home);
+      await tester.pump();
+      expect(env.awake.on, isFalse);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.awake.enables, 1);
+    });
 
-    // A story that ends by itself lets the snow go too.
-    await openStory(tester, env, 'bbbbbbbbbbb');
-    await emit(tester, env, StoryPlayerState.playing);
-    expect(paused.value, isTrue);
-    await emit(tester, env, StoryPlayerState.ended);
-    expect(paused.value, isFalse);
-  });
+    testWidgets('in the background the video pauses and the clock stops; back in front it waits for ▶', (tester) async {
+      final env = await pumpGrid(
+        tester,
+        setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.finish), mode: StoryViewMode.watch),
+      );
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      final before = env.run.session.elapsed;
+      goAway(tester);
+      await tester.pump(const Duration(minutes: 5));
+      expect(env.player.pauses, 1);
+      expect(env.run.isPlaying, isFalse);
+      expect(env.run.session.elapsed, before);
+      comeBack(tester);
+      await tester.pump(const Duration(seconds: 2));
+      expect(env.player.plays, 0);
+      expect(find.text('▶️'), findsOneWidget);
+      await tester.tap(_playPause);
+      await tester.pump();
+      expect(env.player.plays, 1);
+      expect(env.run.isPlaying, isTrue);
+      await tester.tap(_playPause);
+      await tester.pump();
+      expect(env.player.pauses, 2);
+    });
 
-  testWidgets('listen mode covers the video with Elsa and the title; watch mode shows it', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    expect(find.byKey(const Key('story-listen-cover')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const Key('story-listen-cover')), matching: find.text('Tấm Cám')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
+    testWidgets('a video that starts playing while the app is hidden is paused again', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a]);
+      goAway(tester);
+      await tester.pump();
+      expect(env.player.pauses, 1);
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(env.player.pauses, 2);
+      expect(env.run.isPlaying, isFalse);
+      comeBack(tester);
+      await tester.pump();
+      expect(env.player.plays, 0);
+    });
 
-    await pumpGrid(tester, setup: const StorySetup(mode: StoryViewMode.watch));
-    await tester.tap(_card('aaaaaaaaaaa'));
-    await settle(tester);
-    expect(find.byKey(const Key('story-listen-cover')), findsNothing);
-    expect(find.byKey(const Key('fake-story-video')), findsOneWidget);
-  });
+    testWidgets('in a story, away 20 minutes: back in front the story stops and good night', (tester) async {
+      var now = DateTime(2026, 11, 3, 20);
+      final env = await pumpGrid(tester, setup: _watch, now: () => now);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      goAway(tester);
+      await tester.pump();
+      now = now.add(const Duration(minutes: 20));
+      comeBack(tester);
+      await tester.pump();
+      expect(env.player.pauses, greaterThanOrEqualTo(2), reason: 'paused on hide and again on the stop');
+      expect(env.player.volumes, [100], reason: 'no fade');
+      await settle(tester);
+      expect(find.byType(StoryPlayerScreen), findsNothing);
+      expect(env.awake.on, isFalse);
+      await expectEndThenHome(tester, env, _bye);
+    });
 
-  testWidgets('taps on the video do nothing', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(mode: StoryViewMode.watch));
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    final video = find.byKey(const Key('fake-story-video'));
-    expect(video.hitTestable(), findsNothing);
-    await tester.tapAt(tester.getCenter(video));
-    await tester.pump();
-    expect(find.byType(StoryPlayerScreen), findsOneWidget);
-    expect(env.player.pauses, 0);
-  });
+    testWidgets('the snow holds still while the video plays and falls again after', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a, _b]);
+      final paused = ProviderScope.containerOf(tester.element(find.byType(StoryPlayerScreen))).read(snowfallPausedProvider);
+      expect(paused.value, isFalse, reason: 'still loading');
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(paused.value, isTrue);
+      await emit(tester, env, StoryPlayerState.paused);
+      expect(paused.value, isFalse);
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(paused.value, isTrue);
+      await emit(tester, env, StoryPlayerState.ended);
+      expect(paused.value, isFalse, reason: 'the next story is loading');
+      await emit(tester, env, StoryPlayerState.playing);
+      expect(paused.value, isTrue);
+      await tester.tap(_home);
+      await tester.pump();
+      expect(paused.value, isFalse);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+    });
 
-  testWidgets('picking the next story during the pop animation keeps the screen awake', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    await emit(tester, env, StoryPlayerState.ended);
-    // The old player route is still animating out (and not yet disposed).
-    tester.widget<GestureDetector>(_card('bbbbbbbbbbb')).onTap!();
-    await settle(tester);
-    expect(env.players.players, hasLength(2));
-    expect(env.players.players.first.disposed, isTrue);
-    expect(find.byType(StoryPlayerScreen), findsOneWidget);
-    expect(env.awake.on, isTrue);
-  });
-
-  testWidgets('🏠 in the player pauses the video before going back', (tester) async {
-    final env = await pumpGrid(tester);
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.tap(_home);
-    expect(env.player.pauses, 1);
-    await settle(tester);
-    expect(env.awake.on, isFalse);
+    testWidgets('taps on the video do nothing', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      final video = find.byKey(const Key('fake-story-video'));
+      expect(video.hitTestable(), findsNothing);
+      await tester.tapAt(tester.getCenter(video));
+      await tester.pump();
+      expect(find.byType(StoryPlayerScreen), findsOneWidget);
+      expect(env.player.pauses, 0);
+    });
   });
 
   group('progress bar', () {
@@ -443,7 +928,7 @@ void main() {
     for (final mode in StoryViewMode.values) {
       testWidgets('shows position / duration in ${mode.name} mode and takes no touches', (tester) async {
         final env = await pumpGrid(tester, setup: StorySetup(mode: mode));
-        await openStory(tester, env, 'aaaaaaaaaaa');
+        await play(tester, env, [_a]);
         env.player.knownDuration = const Duration(minutes: 10);
         await emit(tester, env, StoryPlayerState.playing);
         await tester.pump();
@@ -455,13 +940,16 @@ void main() {
       });
     }
 
-    testWidgets('hidden while the length is unknown', (tester) async {
+    testWidgets('hidden while the length is unknown; back to the start for the next story', (tester) async {
       final env = await pumpGrid(tester);
-      await openStory(tester, env, 'ccccccccccc');
+      await play(tester, env, [_c, _a]);
       await emit(tester, env, StoryPlayerState.playing);
       await tester.pump();
       await emitPosition(tester, env, const Duration(minutes: 1));
       expect(progress, findsNothing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await tester.pump();
+      expect(value(tester), 0);
     });
   });
 
@@ -470,7 +958,7 @@ void main() {
 
     testWidgets('paused for 30 s after the limit: the story ends and good night', (tester) async {
       final env = await pumpGrid(tester, setup: setup);
-      await openStory(tester, env, 'aaaaaaaaaaa');
+      await play(tester, env, [_a]);
       await emit(tester, env, StoryPlayerState.playing);
       await tester.pump(const Duration(minutes: 10, seconds: 5));
       await tester.tap(_playPause);
@@ -486,7 +974,7 @@ void main() {
 
     testWidgets('paused before the limit, the 30 s count only starts at the limit', (tester) async {
       final env = await pumpGrid(tester, setup: setup);
-      await openStory(tester, env, 'aaaaaaaaaaa');
+      await play(tester, env, [_a]);
       await emit(tester, env, StoryPlayerState.playing);
       await tester.pump(const Duration(minutes: 9, seconds: 50));
       await tester.tap(_playPause);
@@ -499,7 +987,7 @@ void main() {
 
     testWidgets('playing again within 30 s goes on', (tester) async {
       final env = await pumpGrid(tester, setup: setup);
-      await openStory(tester, env, 'aaaaaaaaaaa');
+      await play(tester, env, [_a]);
       await emit(tester, env, StoryPlayerState.playing);
       await tester.pump(const Duration(minutes: 10, seconds: 5));
       await tester.tap(_playPause);
@@ -517,7 +1005,7 @@ void main() {
 
     testWidgets('the +10 min cap also cuts a paused story', (tester) async {
       final env = await pumpGrid(tester, setup: setup);
-      await openStory(tester, env, 'ccccccccccc');
+      await play(tester, env, [_c]);
       await emit(tester, env, StoryPlayerState.playing);
       await tester.pump(const Duration(minutes: 19, seconds: 50));
       await tester.tap(_playPause);
@@ -528,50 +1016,40 @@ void main() {
     });
   });
 
-  testWidgets('backgroundPlay off: a video that starts playing while the app is hidden is paused again', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(backgroundPlay: false));
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-      tester.binding.handleAppLifecycleStateChanged(s);
-    }
-    await tester.pump();
-    expect(env.player.pauses, 1);
-    await emit(tester, env, StoryPlayerState.playing);
-    expect(env.player.pauses, 2);
-    expect(env.run.isPlaying, isFalse);
-    for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
-      tester.binding.handleAppLifecycleStateChanged(s);
-    }
-    await tester.pump();
-    expect(env.player.plays, 0);
-  });
-
-  testWidgets('fits a 360x640 phone: grid, player (both modes) and end screen', (tester) async {
+  testWidgets('fits a 360x640 phone: grid with ▶, player (both modes) and end screen', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     var env = await pumpGrid(tester);
     expect(tester.takeException(), isNull);
-    for (final s in _stories) {
-      final r = tester.getRect(_card(s.videoId));
+    for (final id in [_a, _b]) {
+      final r = tester.getRect(_card(id));
       expect(r.left, greaterThanOrEqualTo(0));
       expect(r.right, lessThanOrEqualTo(360));
     }
     expect(tester.getRect(_remaining).right, lessThanOrEqualTo(360));
-    await openStory(tester, env, 'ccccccccccc');
+    expect(tester.getRect(_playQueue).bottom, lessThanOrEqualTo(640));
+    await pick(tester, [_a, _b]);
     expect(tester.takeException(), isNull);
-    expect(tester.getRect(_playPause).bottom, lessThanOrEqualTo(640));
-    expect(tester.getRect(_home).bottom, lessThanOrEqualTo(640));
+    expect(tester.getRect(_order(_a)).right, lessThanOrEqualTo(360));
+    await tester.tap(_playQueue);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    for (final b in [_playPause, _home, _next]) {
+      final r = tester.getRect(b);
+      expect(r.bottom, lessThanOrEqualTo(640));
+      expect(r.right, lessThanOrEqualTo(360));
+      expect(r.left, greaterThanOrEqualTo(0));
+    }
     await tester.pumpWidget(const SizedBox());
 
-    env = await pumpGrid(tester, setup: const StorySetup(mode: StoryViewMode.watch));
-    await openStory(tester, env, 'ddddddddddd');
+    env = await pumpGrid(tester, setup: _watch);
+    await play(tester, env, [_d]);
     expect(tester.takeException(), isNull);
     expect(tester.getRect(_playPause).bottom, lessThanOrEqualTo(640));
+    expect(tester.getRect(_next).right, lessThanOrEqualTo(360));
     await tester.tap(_home);
-    await settle(tester);
-    await tester.tap(_gridHome);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(StoryEndScreen), findsOneWidget);
@@ -580,8 +1058,8 @@ void main() {
     await settle(tester);
   });
 
-  group('away from the app', () {
-    testWidgets('on the grid, away 10 minutes: the sitting ends while away; back in front good night and home', (tester) async {
+  group('away from the app while picking', () {
+    testWidgets('away 10 minutes: the sitting ends while away; back in front good night and home', (tester) async {
       var now = DateTime(2026, 11, 3, 20);
       final env = await pumpGrid(tester, now: () => now);
       goAway(tester);
@@ -598,7 +1076,7 @@ void main() {
       await expectEndThenHome(tester, env, _bye);
     });
 
-    testWidgets('on the grid, away 5 minutes: the sitting goes on', (tester) async {
+    testWidgets('away 5 minutes: the sitting goes on', (tester) async {
       var now = DateTime(2026, 11, 3, 20);
       await pumpGrid(tester, now: () => now);
       goAway(tester);
@@ -609,340 +1087,37 @@ void main() {
       expect(find.byType(StoryGridScreen), findsOneWidget);
       expect(find.byType(StoryEndScreen), findsNothing);
     });
+  });
 
-    testWidgets('in a story, away 20 minutes: back in front the story stops and good night', (tester) async {
-      var now = DateTime(2026, 11, 3, 20);
-      final env = await pumpGrid(tester, setup: const StorySetup(backgroundPlay: false), now: () => now);
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump();
-      now = now.add(const Duration(minutes: 20));
-      comeBack(tester);
-      await tester.pump();
-      expect(env.player.pauses, greaterThanOrEqualTo(2), reason: 'paused on hide and again on the stop');
-      expect(env.player.volumes, [100], reason: 'no fade');
-      await settle(tester);
-      expect(find.byType(StoryPlayerScreen), findsNothing);
-      expect(env.awake.on, isFalse);
-      await expectEndThenHome(tester, env, _bye);
-    });
-
-    testWidgets('a story that fails while the app is away: Elsa does not say so; good night once back', (tester) async {
-      final env = await pumpGrid(tester, stories: [_stories.first]);
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      goAway(tester);
-      await tester.pump();
-      await emit(tester, env, StoryPlayerState.error);
-      await tester.pump(const Duration(seconds: 6));
-      expect(env.said(_error), 0);
-      expect(env.run.failedThisRun, {'yt:aaaaaaaaaaa'});
-      expect(env.awake.on, isFalse);
-      comeBack(tester);
-      await settle(tester);
-      // Nothing left to pick: the end screen comes up once the app is in front again.
-      await expectEndThenHome(tester, env, _bye);
-      expect(env.said(_error), 0);
-    });
-
-    testWidgets('the end screen built while the app is away says nothing and still goes home', (tester) async {
-      final tts = FakeTts();
-      await tester.pumpWidget(
-        testApp(
-          content: content,
-          tts: tts,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const StoryEndScreen(reason: StoryEndReason.finished)),
-                ),
-                child: const Text('open'),
+  testWidgets('the end screen built while the app is away says nothing and still goes home', (tester) async {
+    final tts = FakeTts();
+    await tester.pumpWidget(
+      testApp(
+        content: content,
+        tts: tts,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const StoryEndScreen(reason: StoryEndReason.finished)),
               ),
+              child: const Text('open'),
             ),
           ),
         ),
-      );
-      await tester.tap(find.text('open'));
-      goAway(tester);
-      // No frames run in the background; force the one that builds the screen.
-      tester.binding.scheduleForcedFrame();
-      await tester.pump();
-      expect(find.byType(StoryEndScreen, skipOffstage: false), findsOneWidget);
-      await tester.pump(const Duration(seconds: 3));
-      comeBack(tester);
-      await settle(tester);
-      expect(find.byType(StoryEndScreen), findsNothing);
-      expect(find.text('open'), findsOneWidget);
-      expect(tts.texts, isEmpty);
-    });
-
-    testWidgets('a story that ends while the app is away: back on the grid Elsa does not ask for another', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      goAway(tester);
-      await tester.pump();
-      await emit(tester, env, StoryPlayerState.ended);
-      await settle(tester);
-      expect(env.run.session.listened, 1);
-      expect(env.said(_pick), 1, reason: 'only the first one, before the story');
-      comeBack(tester);
-      await settle(tester);
-      expect(find.byType(StoryGridScreen), findsOneWidget);
-      expect(find.byType(StoryEndScreen), findsNothing);
-    });
-  });
-
-  group('background play (screen off)', () {
-    testWidgets('the story plays on in the background, the service runs and the clock goes on', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 30), StoryOverrun.finish)));
-      expect(env.run.setup.backgroundPlay, isTrue, reason: 'listen only: on by default');
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      expect(env.player.backgroundPlay, isTrue);
-      expect(env.bg.starts, ['Tấm Cám'], reason: 'started while the app is still in front');
-      await emit(tester, env, StoryPlayerState.playing);
-      final before = env.run.session.elapsed;
-      goAway(tester);
-      await tester.pump(const Duration(minutes: 1));
-      expect(env.player.pauses, 0);
-      expect(env.run.isPlaying, isTrue);
-      expect(env.bg.running, isTrue);
-      expect(env.run.session.elapsed - before, const Duration(minutes: 1));
-      expect(env.run.session.currentPlayed, greaterThanOrEqualTo(const Duration(minutes: 1)));
-      comeBack(tester);
-      await tester.pump();
-      expect(env.player.plays, 0, reason: 'never paused, so nothing to resume');
-      expect(env.bg.running, isTrue);
-      expect(find.text('⏸️'), findsOneWidget);
-
-      // Paused in front: the service stops; ▶ starts it again; 🏠 stops it.
-      await tester.tap(_playPause);
-      await tester.pump();
-      await tester.pump();
-      expect(env.bg.running, isFalse);
-      await tester.tap(_playPause);
-      await tester.pump();
-      await tester.pump();
-      expect(env.bg.running, isTrue);
-      expect(env.bg.starts, hasLength(2));
-      await tester.tap(_home);
-      await settle(tester);
-      expect(env.bg.running, isFalse);
-      expect(find.byType(StoryGridScreen), findsOneWidget);
-    });
-
-    testWidgets('time + stop now runs out in the background: fade, stop, service off; good night once back', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump(const Duration(minutes: 10));
-      expect(env.bg.running, isTrue, reason: 'still on during the fade');
-      await tester.pump(const Duration(seconds: 6));
-      expect(env.player.volumes, [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0]);
-      expect(env.player.pauses, 1);
-      expect(env.bg.running, isFalse);
-      expect(env.run.isPlaying, isFalse);
-      expect(env.run.session.current, isNull);
-      expect(env.run.shouldEnd, isTrue);
-      expect(env.awake.on, isFalse);
-      expect(env.said(_bye), 0, reason: 'Elsa says nothing in the background');
-      comeBack(tester);
-      await settle(tester);
-      await expectEndThenHome(tester, env, _bye);
-      expect(env.bg.running, isFalse);
-    });
-
-    testWidgets('count limit: the last story ends in the background → service off; good night once back', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(1)));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump(const Duration(minutes: 2));
-      await emit(tester, env, StoryPlayerState.ended);
-      await tester.pump(const Duration(seconds: 1));
-      expect(env.bg.running, isFalse);
-      expect(env.run.session.listened, 1);
-      expect(env.run.shouldEnd, isTrue);
-      expect(env.players.players, hasLength(1), reason: 'no next story');
-      comeBack(tester);
-      await settle(tester);
-      await expectEndThenHome(tester, env, _bye);
-    });
-
-    testWidgets('a story that ends in the background with stories left: back to the grid, nothing new plays', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump(const Duration(seconds: 30));
-      await emit(tester, env, StoryPlayerState.ended);
-      await tester.pump(const Duration(minutes: 1));
-      expect(env.bg.running, isFalse);
-      expect(env.players.players, hasLength(1));
-      expect(env.run.isPlaying, isFalse);
-      comeBack(tester);
-      await settle(tester);
-      expect(find.byType(StoryGridScreen), findsOneWidget);
-      expect(find.byType(StoryPlayerScreen), findsNothing);
-      expect(find.byType(StoryEndScreen), findsNothing);
-      expect(env.said(_pick), 1, reason: 'Elsa did not ask while away');
-      expect(env.remaining, 'Còn 2 truyện');
-    });
-
-    testWidgets('paused in the background: service off, and 10 minutes later the sitting has expired', (tester) async {
-      var now = DateTime(2026, 11, 3, 20);
-      final env = await pumpGrid(tester, now: () => now);
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      now = now.add(const Duration(minutes: 30));
-      await tester.pump(const Duration(seconds: 5));
-      await emit(tester, env, StoryPlayerState.paused);
-      expect(env.bg.running, isFalse);
-      final elapsed = env.run.session.elapsed;
-      await tester.pump(const Duration(minutes: 1));
-      expect(env.run.session.elapsed, elapsed, reason: 'paused in the background: the clock stands');
-      now = now.add(const Duration(minutes: 10));
-      comeBack(tester);
-      await tester.pump();
-      expect(env.player.volumes, [100], reason: 'no fade');
-      await settle(tester);
-      expect(find.byType(StoryPlayerScreen), findsNothing);
-      await expectEndThenHome(tester, env, _bye);
-    });
-
-    testWidgets('playing in the background for longer than 10 minutes does not expire the sitting', (tester) async {
-      var now = DateTime(2026, 11, 3, 20);
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)), now: () => now);
-      await openStory(tester, env, 'ccccccccccc');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      now = now.add(const Duration(minutes: 25));
-      await tester.pump(const Duration(seconds: 5));
-      comeBack(tester);
-      await settle(tester);
-      expect(find.byType(StoryPlayerScreen), findsOneWidget);
-      expect(env.run.expired, isFalse);
-      expect(env.bg.running, isTrue);
-    });
-
-    testWidgets('a video that finishes loading in the background plays on', (tester) async {
-      final env = await pumpGrid(tester);
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      goAway(tester);
-      await tester.pump();
-      await emit(tester, env, StoryPlayerState.playing);
-      expect(env.player.pauses, 0);
-      expect(env.run.isPlaying, isTrue);
-      expect(env.bg.running, isTrue);
-    });
-
-    testWidgets('a story that fails stops the service', (tester) async {
-      final env = await pumpGrid(tester);
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      expect(env.bg.running, isTrue);
-      await emit(tester, env, StoryPlayerState.error);
-      expect(env.bg.running, isFalse);
-      await tester.pump(const Duration(seconds: 6));
-      await settle(tester);
-    });
-
-    testWidgets('stuck buffering in the background: the clock goes on; after 2 minutes pause + service off; 10 minutes later the sitting ends', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
-      await openStory(tester, env, 'ccccccccccc');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump(const Duration(seconds: 10));
-      await emit(tester, env, StoryPlayerState.loading);
-      final before = env.run.session.elapsed;
-      await tester.pump(const Duration(minutes: 1));
-      expect(env.run.session.elapsed - before, greaterThanOrEqualTo(const Duration(seconds: 59)), reason: 'buffering counts');
-      expect(env.bg.running, isTrue);
-      expect(env.player.pauses, 0);
-      await tester.pump(const Duration(seconds: 62));
-      expect(env.player.pauses, 1, reason: 'stuck for 2 minutes: paused');
-      expect(env.bg.running, isFalse);
-      expect(env.run.isLoading, isFalse);
-      final stalledAt = env.run.session.elapsed;
-      await tester.pump(const Duration(minutes: 9));
-      expect(env.run.session.elapsed, stalledAt, reason: 'the clock stands once stalled');
-      expect(find.byType(StoryPlayerScreen), findsOneWidget);
-      await tester.pump(const Duration(minutes: 1, seconds: 2));
-      expect(env.run.expired, isTrue, reason: 'expired from the timer while still away');
-      expect(env.run.session.current, isNull, reason: 'the story was stopped');
-      expect(env.bg.running, isFalse);
-      comeBack(tester);
-      await settle(tester);
-      await expectEndThenHome(tester, env, _bye);
-    });
-
-    testWidgets('stalled in the background, back in front ▶ tries again and the service runs again', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(3)));
-      await openStory(tester, env, 'ccccccccccc');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await emit(tester, env, StoryPlayerState.loading);
-      await tester.pump(const Duration(minutes: 2, seconds: 2));
-      expect(env.bg.running, isFalse);
-      comeBack(tester);
-      await settle(tester);
-      expect(find.text('▶️'), findsOneWidget);
-      await tester.tap(_playPause);
-      await tester.pump();
-      await tester.pump();
-      expect(env.player.plays, 1);
-      expect(env.bg.running, isTrue);
-      expect(env.run.isPlaying, isTrue);
-    });
-
-    testWidgets('time + stop now still cuts a story that is buffering in the background', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      await tester.pump(const Duration(minutes: 9, seconds: 30));
-      goAway(tester);
-      await emit(tester, env, StoryPlayerState.loading);
-      await tester.pump(const Duration(seconds: 40));
-      expect(env.player.pauses, 1);
-      expect(env.player.volumes, [100], reason: 'nothing playing to fade');
-      expect(env.bg.running, isFalse);
-      expect(env.run.session.current, isNull);
-      comeBack(tester);
-      await settle(tester);
-      await expectEndThenHome(tester, env, _bye);
-    });
-
-    testWidgets('video mode: off by default, so the video pauses in the background and no service runs', (tester) async {
-      final env = await pumpGrid(tester, setup: const StorySetup(mode: StoryViewMode.watch));
-      await openStory(tester, env, 'aaaaaaaaaaa');
-      await emit(tester, env, StoryPlayerState.playing);
-      goAway(tester);
-      await tester.pump(const Duration(seconds: 2));
-      expect(env.player.pauses, 1);
-      expect(env.bg.starts, isEmpty);
-      expect(env.bg.stops, 0);
-    });
-  });
-
-  testWidgets('time + stop now while the video is still loading: it is paused anyway', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
-    await openStory(tester, env, 'aaaaaaaaaaa');
-    await tester.pump(const Duration(minutes: 10));
-    expect(env.player.pauses, 1);
-    expect(env.player.volumes, [100], reason: 'nothing to fade');
+      ),
+    );
+    await tester.tap(find.text('open'));
+    goAway(tester);
+    // No frames run in the background; force the one that builds the screen.
+    tester.binding.scheduleForcedFrame();
+    await tester.pump();
+    expect(find.byType(StoryEndScreen, skipOffstage: false), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    comeBack(tester);
     await settle(tester);
-    await expectEndThenHome(tester, env, _bye);
-  });
-
-  testWidgets('count mode: a story still playing after 60 minutes is cut, then good night', (tester) async {
-    final env = await pumpGrid(tester, setup: const StorySetup(limit: CountLimit(5)));
-    await openStory(tester, env, 'ccccccccccc');
-    await emit(tester, env, StoryPlayerState.playing);
-    await tester.pump(const Duration(minutes: 60));
-    await tester.pump(const Duration(seconds: 6));
-    expect(env.player.pauses, 1);
-    await settle(tester);
-    await expectEndThenHome(tester, env, _bye);
+    expect(find.byType(StoryEndScreen), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+    expect(tts.texts, isEmpty);
   });
 }
