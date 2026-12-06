@@ -13,6 +13,7 @@ import '../../core/voice/say_capped.dart';
 import '../../core/updater/app_updater.dart';
 import '../../shared/big_button.dart';
 import '../../shared/castle_view.dart';
+import '../../shared/hold_to_open.dart';
 import '../../shared/character_view.dart';
 import '../../shared/noel_background.dart';
 import '../../shared/quest_dots.dart';
@@ -25,17 +26,19 @@ import '../games/trace/trace_chooser_screen.dart';
 import '../games/vi_letters/vi_letters_screen.dart';
 import '../games/vocab/vocab_screen.dart';
 import '../parent/parent_lock_button.dart';
-import '../story/math_gate_screen.dart';
 import '../story/story_setup_screen.dart';
 
 const _castleWidth = 300.0;
 
 class _GameEntry {
-  const _GameEntry(this.emoji, this.phraseId, this.builder);
+  const _GameEntry(this.emoji, this.phraseId, this.builder, {this.hold = false});
 
   final String emoji;
   final String phraseId;
   final WidgetBuilder builder;
+
+  /// For grown-ups: opens only after a 3 s hold; a tap has Elsa say so.
+  final bool hold;
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -89,7 +92,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _GameEntry('🗣️', 'game_talk', (_) => const TalkScreen()),
       _GameEntry('🇻🇳', 'game_vi', (_) => const VietnameseLettersScreen()),
       _GameEntry('⚖️', 'game_compare', (_) => const CompareScreen()),
-      _GameEntry('🌙', 'game_story', (_) => MathGateScreen(onPassed: (_) => const StorySetupScreen())),
+      _GameEntry('🌙', 'game_story', (_) => const StorySetupScreen(), hold: true),
     ];
     // Home is the root: the back gesture must not exit the app by accident.
     return PopScope(
@@ -170,12 +173,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 for (final (j, (i, g)) in items.indexed) ...[
                                   if (j > 0) const SizedBox(width: 12),
-                                  BigButton(
-                                    emoji: g.emoji,
-                                    size: size,
-                                    ring: i.isEven ? NoelColors.red : NoelColors.green,
-                                    onTap: () => _openGame(g),
-                                  ),
+                                  if (g.hold)
+                                    HoldToOpen(
+                                      key: Key('home-hold-${g.phraseId}'),
+                                      size: size,
+                                      ringColor: NoelColors.gold,
+                                      strokeWidth: 6,
+                                      onHeld: () => _openGame(g),
+                                      onTap: () => ref.read(voiceProvider).say('story_hold_hint'),
+                                      // The hold does the opening; the button itself does nothing on a tap.
+                                      child: BigButton(
+                                        emoji: g.emoji,
+                                        size: size,
+                                        ring: i.isEven ? NoelColors.red : NoelColors.green,
+                                        onTap: () {},
+                                      ),
+                                    )
+                                  else
+                                    BigButton(
+                                      emoji: g.emoji,
+                                      size: size,
+                                      ring: i.isEven ? NoelColors.red : NoelColors.green,
+                                      onTap: () => _openGame(g),
+                                    ),
                                 ],
                               ],
                             );

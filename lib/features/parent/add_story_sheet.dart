@@ -128,7 +128,7 @@ class _AddStorySheetState extends ConsumerState<AddStorySheet> {
   }
 
   void _openPreview(String id) {
-    final player = ref.read(storyPlayerFactoryProvider)(controls: true);
+    final player = ref.read(storyPlayerFactoryProvider)(controls: true, audioOnly: false);
     _videoId = id;
     _player = player;
     _sub = player.states.listen((s) {

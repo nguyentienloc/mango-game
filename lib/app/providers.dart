@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/content/models.dart';
 import '../core/net/connectivity_probe.dart';
+import '../core/permissions/notification_permission.dart';
 import '../core/playback/background_playback.dart';
 import '../core/db/database.dart';
 import '../core/profile/profile_store.dart';
@@ -12,6 +13,7 @@ import '../core/profile/names.dart';
 import '../core/progress/item_stats_store.dart';
 import '../core/progress/progress_resetter.dart';
 import '../core/screen/screen_awake.dart';
+import '../core/screen/screen_dimmer.dart';
 import '../core/rewards/reward_store.dart';
 import '../core/session/session_store.dart';
 import '../core/speech/speech_recognizer.dart';
@@ -80,12 +82,22 @@ final storyLibraryProvider = FutureProvider<StoryLibrary>((ref) async {
 
 final oembedClientProvider = Provider<OEmbedClient>((ref) => OEmbedClient(Dio()));
 
-/// Makes the video player for a story screen (a fake in widget tests: no WebView there).
-final storyPlayerFactoryProvider = Provider<StoryPlayerFactory>((ref) => YoutubeStoryPlayer.new);
+/// Makes the player for a story screen (a fake in widget tests: no WebView there).
+final storyPlayerFactoryProvider = Provider<StoryPlayerFactory>(
+  (ref) => ({required bool controls, required bool audioOnly}) => YoutubeStoryPlayer(controls: controls),
+);
 
 final connectivityProbeProvider = Provider<ConnectivityProbe>((ref) => const DnsConnectivityProbe());
 
 final screenAwakeProvider = Provider<ScreenAwake>((ref) => const WakelockScreenAwake());
 
-/// Keeps a story playing with the screen off (a fake in widget tests).
+/// Dims the screen while a story is only listened to (a fake in widget tests).
+final screenDimmerProvider = Provider<ScreenDimmer>((ref) => const NoopScreenDimmer());
+
+/// Asked when listen-only stories start (a fake in widget tests).
+final notificationPermissionProvider = Provider<NotificationPermission>(
+  (ref) => const MethodChannelNotificationPermission(),
+);
+
+/// Keeps a listen-only story playing with the screen off (a fake in widget tests).
 final backgroundPlaybackProvider = Provider<BackgroundPlayback>((ref) => const MethodChannelBackgroundPlayback());

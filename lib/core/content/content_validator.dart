@@ -75,6 +75,7 @@ const requiredPhraseIds = {
   'story_error',
   'story_bye',
   'story_offline',
+  'story_hold_hint',
 };
 
 /// Phrase groups the app picks from at random.

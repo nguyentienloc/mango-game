@@ -113,7 +113,7 @@ void main() {
     test('time while the clock stood still is not counted when it starts again', () {
       fakeAsync((async) {
         final watch = FakeStopwatch();
-        final run = newRun(setup: const StorySetup(backgroundPlay: false), stopwatch: watch);
+        final run = newRun(setup: const StorySetup(mode: StoryViewMode.watch), stopwatch: watch);
         WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         // Frozen in the background: no tick ran at all.
         watch.elapsed = const Duration(minutes: 5);
@@ -207,7 +207,7 @@ void main() {
       }
     }
 
-    test('with backgroundPlay the clock goes on in the background while a story plays', () {
+    test('listen only: the clock goes on in the background while a story plays', () {
       fakeAsync((async) {
         final run = newRun(setup: const StorySetup(limit: TimeLimit(Duration(minutes: 10), StoryOverrun.stopNow)));
         run.session.startStory(story('a'));
@@ -226,10 +226,9 @@ void main() {
       });
     });
 
-    test('without backgroundPlay the clock stands in the background even if isPlaying', () {
+    test('video: the clock stands in the background even if isPlaying', () {
       fakeAsync((async) {
         final run = newRun(setup: const StorySetup(mode: StoryViewMode.watch));
-        expect(run.setup.backgroundPlay, isFalse);
         run.isPlaying = true;
         goAway();
         async.elapse(const Duration(seconds: 30));
@@ -344,9 +343,9 @@ void main() {
       });
     });
 
-    test('without backgroundPlay a story playing does not stop the expiry', () {
+    test('video: a story playing does not stop the expiry', () {
       var now = DateTime(2026, 11, 3, 20);
-      final run = newRun(setup: const StorySetup(backgroundPlay: false), now: () => now);
+      final run = newRun(setup: const StorySetup(mode: StoryViewMode.watch), now: () => now);
       run.isPlaying = true;
       goAway();
       now = now.add(const Duration(minutes: 10));

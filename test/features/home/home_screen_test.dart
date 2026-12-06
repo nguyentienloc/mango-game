@@ -13,7 +13,7 @@ import 'package:xoai_castle/features/games/trace/trace_chooser_screen.dart';
 import 'package:xoai_castle/features/games/trace/trace_screen.dart';
 import 'package:xoai_castle/features/games/vocab/vocab_screen.dart';
 import 'package:xoai_castle/features/home/home_screen.dart';
-import 'package:xoai_castle/features/story/math_gate_screen.dart';
+import 'package:xoai_castle/features/story/story_setup_screen.dart';
 import 'package:xoai_castle/shared/big_button.dart';
 import 'package:xoai_castle/shared/castle_view.dart';
 import 'package:xoai_castle/shared/character_view.dart';
@@ -208,14 +208,71 @@ void main() {
     expect(find.byKey(const Key('update-dot')), findsOneWidget);
   });
 
-  testWidgets('the moon button says "Nghe chuyện" and opens the math gate', (tester) async {
-    final tts = await pumpHome(tester);
-    await tester.tap(find.text('🌙'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tts.texts, contains('Nghe chuyện'));
-    expect(find.byType(MathGateScreen), findsOneWidget);
+  group('the moon button opens story time only after a 3 s hold', () {
+    const hint = 'Bấm giữ để mở nha!';
+    final moon = find.byKey(const Key('home-hold-game_story'));
+
+    Future<void> hold(WidgetTester tester, Duration d) async {
+      final gesture = await tester.startGesture(tester.getCenter(moon));
+      await tester.pump(Duration.zero); // the ticker needs a first frame to set its start time
+      await tester.pump(d);
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    double ring(WidgetTester tester) => tester
+        .widget<CircularProgressIndicator>(find.descendant(of: moon, matching: find.byType(CircularProgressIndicator)))
+        .value!;
+
+    testWidgets('held 3 s: says "Nghe chuyện" and opens the setup, with no sum to solve', (tester) async {
+      final tts = await pumpHome(tester);
+      final gesture = await tester.startGesture(tester.getCenter(moon));
+      await tester.pump(Duration.zero);
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(ring(tester), closeTo(0.5, 0.05), reason: 'the ring fills while held');
+      await tester.pump(const Duration(milliseconds: 1600));
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tts.texts, contains('Nghe chuyện'));
+      expect(tts.texts, isNot(contains(hint)));
+      expect(find.byType(StorySetupScreen), findsOneWidget);
+    });
+
+    testWidgets('a short tap does not open it; Elsa says to hold', (tester) async {
+      final tts = await pumpHome(tester);
+      await hold(tester, const Duration(milliseconds: 100));
+      expect(find.byType(StorySetupScreen), findsNothing);
+      expect(tts.texts.where((t) => t == hint), hasLength(1));
+      expect(tts.texts, isNot(contains('Nghe chuyện')));
+      expect(ring(tester), 0);
+    });
+
+    testWidgets('let go after 2 s: nothing opens and nothing is said', (tester) async {
+      final tts = await pumpHome(tester);
+      final before = tts.texts.length;
+      await hold(tester, const Duration(seconds: 2));
+      expect(find.byType(StorySetupScreen), findsNothing);
+      expect(tts.texts.length, before);
+      expect(ring(tester), 0, reason: 'the ring empties again');
+    });
+
+    testWidgets('sliding off the button cancels the hold', (tester) async {
+      final tts = await pumpHome(tester);
+      final before = tts.texts.length;
+      final gesture = await tester.startGesture(tester.getCenter(moon));
+      await tester.pump(Duration.zero);
+      await tester.pump(const Duration(seconds: 1));
+      await gesture.moveBy(const Offset(0, -200));
+      await tester.pump(const Duration(seconds: 3));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(StorySetupScreen), findsNothing);
+      expect(tts.texts.length, before);
+    });
   });
 
   testWidgets('the scales button says "So sánh" and opens the compare game', (tester) async {

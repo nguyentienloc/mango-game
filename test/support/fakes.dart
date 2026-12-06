@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
+import 'package:xoai_castle/core/permissions/notification_permission.dart';
 import 'package:xoai_castle/core/playback/background_playback.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
@@ -14,6 +15,7 @@ import 'package:xoai_castle/core/progress/progress_resetter.dart';
 import 'package:xoai_castle/core/rewards/reward_state.dart';
 import 'package:xoai_castle/core/rewards/reward_store.dart';
 import 'package:xoai_castle/core/screen/screen_awake.dart';
+import 'package:xoai_castle/core/screen/screen_dimmer.dart';
 import 'package:xoai_castle/core/session/session_store.dart';
 import 'package:xoai_castle/core/speech/speech_recognizer.dart';
 import 'package:xoai_castle/core/voice/clip_player.dart';
@@ -230,10 +232,10 @@ class FakeSpeechRecognizer implements SpeechRecognizer {
 /// Scriptable video player. [emit] plays the part of YouTube; [play]/[pause]
 /// answer with the matching state once a video is loaded, like the real one.
 class FakeStoryPlayer implements StoryPlayerController {
-  FakeStoryPlayer({this.controls = false, this.backgroundPlay = false});
+  FakeStoryPlayer({this.controls = false, this.audioOnly = false});
 
   final bool controls;
-  final bool backgroundPlay;
+  final bool audioOnly;
   final _states = StreamController<StoryPlayerState>.broadcast();
   final _positions = StreamController<Duration>.broadcast();
   final loaded = <String>[];
@@ -300,8 +302,8 @@ class FakeStoryPlayers {
 
   FakeStoryPlayer get last => players.last;
 
-  StoryPlayerController create({required bool controls, bool backgroundPlay = false}) {
-    final p = FakeStoryPlayer(controls: controls, backgroundPlay: backgroundPlay);
+  StoryPlayerController create({required bool controls, required bool audioOnly}) {
+    final p = FakeStoryPlayer(controls: controls, audioOnly: audioOnly);
     players.add(p);
     return p;
   }
@@ -334,32 +336,35 @@ class FakeScreenAwake implements ScreenAwake {
   Future<void> disable() async => on = false;
 }
 
-/// Records what the story screens ask of the foreground service.
-class FakeBackgroundPlayback implements BackgroundPlayback {
-  FakeBackgroundPlayback({this.grant = true});
+/// Records whether the screen is dimmed.
+class FakeScreenDimmer implements ScreenDimmer {
+  bool dimmed = false;
+  int dims = 0;
+  int restores = 0;
 
-  /// What [requestNotificationPermission] answers.
+  @override
+  Future<void> dim() async {
+    dims++;
+    dimmed = true;
+  }
+
+  @override
+  Future<void> restore() async {
+    restores++;
+    dimmed = false;
+  }
+}
+
+/// Answers the notification permission request with [grant] and counts the asks.
+class FakeNotificationPermission implements NotificationPermission {
+  FakeNotificationPermission({this.grant = true});
+
   bool grant;
-  bool running = false;
-  final starts = <String>[];
-  int stops = 0;
-  int permissionRequests = 0;
+  int requests = 0;
 
   @override
-  Future<void> start({required String title}) async {
-    starts.add(title);
-    running = true;
-  }
-
-  @override
-  Future<void> stop() async {
-    stops++;
-    running = false;
-  }
-
-  @override
-  Future<bool> requestNotificationPermission() async {
-    permissionRequests++;
+  Future<bool> request() async {
+    requests++;
     return grant;
   }
 }
@@ -375,5 +380,24 @@ class FakeOEmbedClient extends OEmbedClient {
   Future<OEmbedResult> fetch(String videoId) async {
     asked.add(videoId);
     return result;
+  }
+}
+
+/// Records what the story screens ask of the foreground service.
+class FakeBackgroundPlayback implements BackgroundPlayback {
+  bool running = false;
+  final starts = <String>[];
+  int stops = 0;
+
+  @override
+  Future<void> start({required String title}) async {
+    starts.add(title);
+    running = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    running = false;
   }
 }

@@ -128,11 +128,11 @@ class StorySetup {
     this.topics = const {},
     this.limit = const CountLimit(_defaultCount),
     this.mode = StoryViewMode.listen,
-    bool? backgroundPlay,
-  }) : backgroundPlay = backgroundPlay ?? mode == StoryViewMode.listen;
+  });
 
   /// Reads stored JSON. Anything missing, broken or outside the allowed
-  /// options falls back to the default for that part.
+  /// options falls back to the default for that part. Unknown fields (such as
+  /// v1.1.0's `backgroundPlay`) are ignored.
   static StorySetup fromJson(Map<String, dynamic> j) {
     final topics = j['topics'];
     final mode = j['mode'];
@@ -144,21 +144,16 @@ class StorySetup {
       },
       limit: _limitFromJson(j['limit']),
       mode: StoryViewMode.values.where((m) => m.name == mode).firstOrNull ?? StoryViewMode.listen,
-      backgroundPlay: switch (j['backgroundPlay']) {
-        final bool on => on,
-        _ => null,
-      },
     );
   }
 
   /// Empty means all topics.
   final Set<StoryTopic> topics;
   final StoryLimit limit;
-  final StoryViewMode mode;
 
-  /// The story keeps playing with the screen off / the app in the background.
-  /// Defaults to on for listen only and off for video.
-  final bool backgroundPlay;
+  /// Listen only plays the sound with the audio player (on with the screen
+  /// off, too); video plays in the YouTube view while the app is in front.
+  final StoryViewMode mode;
 
   Map<String, dynamic> toJson() => {
         'topics': [for (final t in topics) t.id],
@@ -171,15 +166,14 @@ class StorySetup {
             },
         },
         'mode': mode.name,
-        'backgroundPlay': backgroundPlay,
       };
 
   @override
   bool operator ==(Object other) =>
-      other is StorySetup && other.topics.length == topics.length && other.topics.containsAll(topics) && other.limit == limit && other.mode == mode && other.backgroundPlay == backgroundPlay;
+      other is StorySetup && other.topics.length == topics.length && other.topics.containsAll(topics) && other.limit == limit && other.mode == mode;
 
   @override
-  int get hashCode => Object.hash(Object.hashAllUnordered(topics), limit, mode, backgroundPlay);
+  int get hashCode => Object.hash(Object.hashAllUnordered(topics), limit, mode);
 }
 
 StoryLimit _limitFromJson(Object? raw) {

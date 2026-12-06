@@ -13,10 +13,9 @@ const _defaultCount = 2;
 enum _LimitKind { count, time }
 
 /// The parent sets up one story-time sitting: topics, a count or time limit,
-/// listen-only or video, and whether the story keeps playing with the screen
-/// off (on by default for listen only; switching the mode resets it to that
-/// mode's default). Starts from the last setup; **Bắt đầu** saves it
-/// and replaces this screen with the grid (back does not come here again).
+/// and listen-only (sound only, plays on with the screen off) or video. Starts
+/// from the last setup; **Bắt đầu** saves it and replaces this screen with the
+/// grid, where the child picks a playlist (back does not come here again).
 class StorySetupScreen extends ConsumerStatefulWidget {
   const StorySetupScreen({super.key});
 
@@ -35,7 +34,6 @@ class _StorySetupScreenState extends ConsumerState<StorySetupScreen> {
   int _minutes = _defaultMinutes;
   StoryOverrun _overrun = StoryOverrun.finish;
   StoryViewMode _mode = StoryViewMode.listen;
-  bool _backgroundPlay = true;
 
   @override
   void initState() {
@@ -52,7 +50,6 @@ class _StorySetupScreenState extends ConsumerState<StorySetupScreen> {
         _library = library;
         _topics = last.topics.intersection(library.topicsWithStories);
         _mode = last.mode;
-        _backgroundPlay = last.backgroundPlay;
         switch (last.limit) {
           case CountLimit(:final stories):
             _kind = _LimitKind.count;
@@ -76,7 +73,6 @@ class _StorySetupScreenState extends ConsumerState<StorySetupScreen> {
       _LimitKind.time => TimeLimit(Duration(minutes: _minutes), _overrun),
     },
     mode: _mode,
-    backgroundPlay: _backgroundPlay,
   );
 
   Future<void> _start(StoryLibrary library) async {
@@ -90,9 +86,6 @@ class _StorySetupScreenState extends ConsumerState<StorySetupScreen> {
       // Not remembering the choice must not stop story time.
       debugPrint('Story setup save error: $e\n$st');
     }
-    // Asked here, while the parent is holding the phone. A refusal is fine:
-    // the story still plays on, just without the notification.
-    if (setup.backgroundPlay) await ref.read(backgroundPlaybackProvider).requestNotificationPermission();
     if (!mounted) return;
     // Built here, once: its clock starts now and the grid owns and disposes it.
     final run = StoryRun(setup: setup, library: library);
@@ -196,17 +189,8 @@ class _StorySetupScreenState extends ConsumerState<StorySetupScreen> {
                 ButtonSegment(value: StoryViewMode.watch, label: Text('🎬 Xem video')),
               ],
               selected: {_mode},
-              onSelectionChanged: (s) => setState(() {
-                _mode = s.single;
-                _backgroundPlay = StorySetup(mode: _mode).backgroundPlay;
-              }),
+              onSelectionChanged: (s) => setState(() => _mode = s.single),
             ),
-          ),
-          SwitchListTile(
-            key: const Key('story-background'),
-            title: const Text('🔒 Vẫn phát khi tắt màn hình'),
-            value: _backgroundPlay,
-            onChanged: (on) => setState(() => _backgroundPlay = on),
           ),
         ],
         Padding(

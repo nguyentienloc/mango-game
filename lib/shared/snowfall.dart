@@ -15,7 +15,7 @@ Widget noelAppBuilder(BuildContext context, Widget? child) => SnowfallOverlay(ch
 
 /// Puts falling snow over [child] (the app's navigator, so every route and dialog gets it).
 /// The snow never takes a touch. Off when [snowfallEnabledProvider] is false or the
-/// system asks for no animations.
+/// system asks for no animations; gone while [snowfallHiddenProvider] is true.
 class SnowfallOverlay extends ConsumerWidget {
   const SnowfallOverlay({super.key, required this.child});
 
@@ -30,9 +30,14 @@ class SnowfallOverlay extends ConsumerWidget {
       children: [
         child,
         if (on)
-          IgnorePointer(
-            key: kSnowfallKey,
-            child: RepaintBoundary(child: Snowfall(paused: ref.watch(snowfallPausedProvider))),
+          ValueListenableBuilder<bool>(
+            valueListenable: ref.watch(snowfallHiddenProvider),
+            builder: (context, hidden, _) => hidden
+                ? const SizedBox.shrink()
+                : IgnorePointer(
+                    key: kSnowfallKey,
+                    child: RepaintBoundary(child: Snowfall(paused: ref.watch(snowfallPausedProvider))),
+                  ),
           ),
       ],
     );

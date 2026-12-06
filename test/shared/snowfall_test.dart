@@ -100,6 +100,25 @@ void main() {
     expect(find.byKey(kSnowfallKey), findsNothing);
   });
 
+  testWidgets('gone while a screen hides it (the dark listen-only screen), back after', (tester) async {
+    final hidden = ValueNotifier(false);
+    addTearDown(hidden.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [snowfallHiddenProvider.overrideWithValue(hidden)],
+        child: const SnowfallOverlay(child: SizedBox.expand()),
+      ),
+    );
+    expect(find.byKey(kSnowfallKey), findsOneWidget);
+    hidden.value = true;
+    await tester.pump();
+    expect(find.byKey(kSnowfallKey), findsNothing);
+    hidden.value = false;
+    await tester.pump();
+    expect(find.byKey(kSnowfallKey), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   group('the app', () {
     late ContentBundle content;
 
