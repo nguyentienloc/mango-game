@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "items": [
     { "id": "greet_vi", "lang": "vi", "text": "Chào {name_vi}! Hôm nay mình chơi gì nào?", "group": "greet" },
     { "id": "greet_en", "lang": "en", "text": "Hi {name_en}! Let's play!", "group": "greet" },
@@ -71,6 +71,19 @@
     { "id": "story_error", "lang": "vi", "text": "Truyện này chưa mở được, mình nghe truyện tiếp nhé!", "group": "story" },
     { "id": "story_bye", "lang": "vi", "text": "Hết giờ nghe chuyện rồi, {name_vi} ngủ ngon nhé!", "group": "story" },
     { "id": "story_offline", "lang": "vi", "text": "Cần có mạng để nghe chuyện nha!", "group": "story" },
-    { "id": "story_hold_hint", "lang": "vi", "text": "Bấm giữ để mở nha!", "group": "story" }
+    { "id": "story_hold_hint", "lang": "vi", "text": "Bấm giữ để mở nha!", "group": "story" },
+    { "id": "game_coloring", "lang": "vi", "text": "Tô màu", "group": "coloring" },
+    { "id": "coloring_pick", "lang": "vi", "text": "{name_vi} chọn tranh muốn tô nào!", "group": "coloring" },
+    { "id": "coloring_mode_free", "lang": "vi", "text": "Tô tự do", "group": "coloring" },
+    { "id": "coloring_mode_guided", "lang": "vi", "text": "Tô theo lời Elsa", "group": "coloring" },
+    { "id": "coloring_color", "group": "coloring", "parts": [ { "lang": "vi", "text": "Màu {color_vi}" }, { "lang": "en", "text": "{color_en}!" } ] },
+    { "id": "coloring_ask", "group": "coloring", "parts": [ { "lang": "vi", "text": "Tô" }, { "lang": "vi", "text": "{region_vi}" }, { "lang": "vi", "text": "màu" }, { "lang": "vi", "text": "{color_vi}" }, { "lang": "vi", "text": "nào!" } ] },
+    { "id": "coloring_right", "group": "coloring", "parts": [ { "lang": "vi", "text": "Đúng rồi!" }, { "lang": "en", "text": "{region_en}!" } ] },
+    { "id": "coloring_wrong_region", "lang": "vi", "text": "Chưa đúng chỗ rồi!", "group": "coloring" },
+    { "id": "coloring_wrong_color", "lang": "vi", "text": "Chưa đúng màu rồi!", "group": "coloring" },
+    { "id": "coloring_pick_color", "lang": "vi", "text": "Chọn màu trước nha!", "group": "coloring" },
+    { "id": "coloring_saved", "lang": "vi", "text": "Tranh đẹp quá! Elsa cất vào phòng tranh nhé!", "group": "coloring" },
+    { "id": "game_gallery", "lang": "vi", "text": "Phòng tranh", "group": "coloring" },
+    { "id": "gallery_empty", "lang": "vi", "text": "Chưa có tranh nào, mình đi tô màu nhé!", "group": "coloring" }
   ]
 }

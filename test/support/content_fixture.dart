@@ -5,7 +5,7 @@ import 'package:xoai_castle/core/content/content_validator.dart';
 Map<String, String> validFiles() => {
       'manifest.json': jsonEncode({
         'schema': 1,
-        'packs': {'letters_en': 1, 'letters_vi': 1, 'digits': 1, 'tones': 1, 'conversation': 1, 'stories': 1, 'vocab_animals': 1},
+        'packs': {'letters_en': 1, 'letters_vi': 1, 'digits': 1, 'tones': 1, 'conversation': 1, 'stories': 1, 'coloring': 1, 'vocab_animals': 1},
         'files': {'phrases': 1, 'castle': 1, 'characters': 1, 'profile_defaults': 1},
       }),
       'packs/letters_en.json': jsonEncode({
@@ -64,6 +64,26 @@ Map<String, String> validFiles() => {
         'items': [
           {'id': 'yt:aaaaaaaaaaa', 'videoId': 'aaaaaaaaaaa', 'title': 'Tấm Cám', 'topic': 'fairy_vi', 'durationSec': 600},
           {'id': 'yt:bbbbbbbbbbb', 'videoId': 'bbbbbbbbbbb', 'title': 'Frozen story', 'topic': 'princess', 'durationSec': 900},
+        ],
+      }),
+      'packs/coloring.json': jsonEncode({
+        'id': 'coloring',
+        'version': 1,
+        'items': [
+          {
+            'id': 'snowman',
+            'vi': 'Người tuyết',
+            'en': 'Snowman',
+            'regions': [
+              {'id': 'body', 'vi': 'thân', 'en': 'Body', 'shapes': [{'ellipse': [0.5, 0.7, 0.25, 0.2]}]},
+              {'id': 'head', 'vi': 'cái đầu', 'en': 'Head', 'shapes': [{'ellipse': [0.5, 0.36, 0.16, 0.15]}]},
+              {'id': 'hat', 'vi': 'cái mũ', 'en': 'Hat', 'shapes': [{'rect': [0.3, 0.2, 0.4, 0.05, 0.02]}, {'rect': [0.37, 0.04, 0.26, 0.17]}]},
+              {'id': 'nose', 'vi': 'cái mũi', 'en': 'Nose', 'shapes': [{'poly': [[0.5, 0.36], [0.66, 0.39], [0.5, 0.41]]}]},
+              {'id': 'eyes', 'vi': 'đôi mắt', 'en': 'Eyes', 'shapes': [{'ellipse': [0.44, 0.31, 0.03, 0.03]}, {'ellipse': [0.56, 0.31, 0.03, 0.03]}]},
+              {'id': 'scarf', 'vi': 'cái khăn', 'en': 'Scarf', 'shapes': [{'poly': [[0.32, 0.47], [0.5, 0.5], [0.68, 0.47], [0.6, 0.6], [0.4, 0.6]], 'smooth': true}]},
+            ],
+            'lines': [[{'arc': [0.5, 0.4, 0.09, 0.06, 20, 140]}]],
+          },
         ],
       }),
       'packs/vocab_animals.json': jsonEncode({

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xoai_castle/app/animation_flags.dart';
 import 'package:xoai_castle/app/providers.dart';
+import 'package:xoai_castle/core/coloring/coloring_store.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/net/connectivity_probe.dart';
 import 'package:xoai_castle/core/permissions/notification_permission.dart';
@@ -48,6 +49,7 @@ Widget testApp({
   ScreenDimmer? screenDimmer,
   NotificationPermission? notificationPermission,
   BackgroundPlayback? backgroundPlayback,
+  ColoringStore? coloring,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -81,6 +83,7 @@ Widget testApp({
       screenDimmerProvider.overrideWithValue(screenDimmer ?? FakeScreenDimmer()),
       notificationPermissionProvider.overrideWithValue(notificationPermission ?? FakeNotificationPermission()),
       backgroundPlaybackProvider.overrideWithValue(backgroundPlayback ?? FakeBackgroundPlayback()),
+      coloringStoreProvider.overrideWithValue(coloring ?? MemoryColoringStore()),
       animationsEnabledProvider.overrideWithValue(animations),
       snowfallEnabledProvider.overrideWithValue(animations),
     ],
@@ -101,4 +104,5 @@ ContentBundle withStories(ContentBundle content, List<Story> stories) => Content
   vocab: content.vocab,
   conversation: content.conversation,
   stories: stories,
+  coloring: content.coloring,
 );

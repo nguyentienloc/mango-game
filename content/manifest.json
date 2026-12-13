@@ -7,6 +7,7 @@
     "tones": 1,
     "conversation": 4,
     "stories": 2,
+    "coloring": 1,
     "vocab_christmas": 2,
     "vocab_toys": 1,
     "vocab_food": 1,
@@ -15,7 +16,7 @@
     "vocab_nature": 1
   },
   "files": {
-    "phrases": 15,
+    "phrases": 16,
     "castle": 1,
     "characters": 2,
     "profile_defaults": 1

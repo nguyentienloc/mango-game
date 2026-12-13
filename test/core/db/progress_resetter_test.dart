@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xoai_castle/core/coloring/coloring_store.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/db/database.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
@@ -76,4 +77,19 @@ void main() {
       );
     },
   );
+
+  test('reset keeps the coloured pictures', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final coloring = DriftColoringStore(db);
+    await coloring.save('snowman', {'hat': 'red', 'scarf': 'blue'});
+    await DriftItemStatsStore(db).save(const ItemStat(key: 'word:lion', mastery: 3));
+
+    await DriftProgressResetter(db).resetProgress();
+
+    expect(await DriftItemStatsStore(db).loadByPrefix(''), isEmpty);
+    expect(await coloring.loadAll(), {
+      'snowman': {'hat': 'red', 'scarf': 'blue'},
+    });
+  });
 }

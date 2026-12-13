@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../features/story/story_models.dart';
+import 'coloring.dart';
 import 'strokes.dart';
 
 class LetterItem {
@@ -222,6 +223,7 @@ class ContentBundle {
     required this.vocab,
     this.conversation = const [],
     this.stories = const [],
+    this.coloring = const [],
   });
 
   /// Builds a bundle from already-validated files (paths relative to content/).
@@ -266,6 +268,9 @@ class ContentBundle {
       stories: [
         for (final j in read('packs/stories.json')['items'] as List) Story.fromJson(j as Map<String, dynamic>),
       ],
+      coloring: [
+        for (final j in read('packs/coloring.json')['items'] as List) ColoringPage.fromJson(j as Map<String, dynamic>),
+      ],
     );
   }
 
@@ -286,4 +291,7 @@ class ContentBundle {
 
   /// The bundled YouTube stories; may be empty.
   final List<Story> stories;
+
+  /// The pictures of the coloring game, in picker order.
+  final List<ColoringPage> coloring;
 }

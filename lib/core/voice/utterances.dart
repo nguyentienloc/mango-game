@@ -1,11 +1,12 @@
 import '../content/models.dart';
 import '../content/vocab.dart';
+import '../../features/games/coloring/coloring_palette.dart';
 import '../../features/games/compare/compare_logic.dart';
 import '../../features/games/trace/tone_trace.dart';
 import '../profile/names.dart';
 import 'utterance.dart';
 
-enum UtteranceKind { fixed, vocab, trace, balloon, numbers, viLetters, talk, traceNumbers, viTones, compare }
+enum UtteranceKind { fixed, vocab, trace, balloon, numbers, viLetters, talk, traceNumbers, viTones, compare, coloring }
 
 class PlannedUtterance {
   const PlannedUtterance(this.utterance, this.kind);
@@ -45,6 +46,11 @@ const comparePictureIds = ['compare_right_more', 'compare_right_fewer'];
 const compareNumberIds = ['compare_ask', 'compare_right_gt', 'compare_right_lt', 'compare_right_eq'];
 const comparePhraseIds = [...comparePictureIds, ...compareNumberIds];
 
+/// Coloring phrases with a colour or a region: `coloring_color` names a crayon ("Màu đỏ" – "Red!"),
+/// `coloring_ask` is Elsa's request (every part depends on at most one of {region_vi} and
+/// {color_vi}) and `coloring_right` names the region in English.
+const coloringPhraseIds = ['coloring_color', 'coloring_ask', 'coloring_right'];
+
 /// Talk-with-Elsa phrases that need an item: `talk_question` ({question}) and
 /// `talk_say_after` ({model}). The two other talk phrases (`talk_again`,
 /// `talk_hold_hint`) are plain fixed phrases.
@@ -72,7 +78,7 @@ List<PlannedUtterance> enumerateUtterances(ContentBundle content, Names names) {
     if (vocabPhraseIds.contains(id) || letterPhraseIds.contains(id) || tracePhraseIds.contains(id) ||
         balloonPhraseIds.contains(id) || numberPhraseIds.contains(id) || viLetterPhraseIds.contains(id) ||
         talkPhraseIds.contains(id) || traceNumberPhraseIds.contains(id) || viTonePhraseIds.contains(id) ||
-        comparePhraseIds.contains(id)) {
+        comparePhraseIds.contains(id) || coloringPhraseIds.contains(id)) {
       continue;
     }
     add(id, const {}, UtteranceKind.fixed);
@@ -136,6 +142,22 @@ List<PlannedUtterance> enumerateUtterances(ContentBundle content, Names names) {
   }
   compareRange(comparePictureIds, 1, compareMaxNumber(1));
   compareRange(compareNumberIds, 0, compareMaxNumber(compareMaxLevel));
+  // Coloring: clips are per PART, so every region with one colour and every colour with one
+  // region covers every request; vars as the coloring screens build them.
+  for (final c in coloringPalette) {
+    add('coloring_color', coloringColorVars(c), UtteranceKind.coloring);
+  }
+  for (final page in content.coloring) {
+    for (final r in page.regions) {
+      add('coloring_ask', coloringAskVars(r, guidedColors.first), UtteranceKind.coloring);
+      add('coloring_right', coloringRightVars(r), UtteranceKind.coloring);
+    }
+  }
+  if (content.coloring.isNotEmpty) {
+    for (final c in guidedColors) {
+      add('coloring_ask', coloringAskVars(content.coloring.first.regions.first, c), UtteranceKind.coloring);
+    }
+  }
   for (var n = 0; n <= maxSpokenCount; n++) {
     add('snowflake_count', {'count': '$n'}, UtteranceKind.numbers);
   }

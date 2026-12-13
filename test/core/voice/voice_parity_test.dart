@@ -8,6 +8,7 @@ import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/voice/clip_library.dart';
 import 'package:xoai_castle/core/voice/utterances.dart';
 import 'package:xoai_castle/core/voice/voice_service.dart';
+import 'package:xoai_castle/features/games/coloring/coloring_palette.dart';
 import 'package:xoai_castle/features/games/compare/compare_logic.dart';
 import 'package:xoai_castle/features/games/letter_game_spec.dart';
 import 'package:xoai_castle/features/games/trace/number_trace.dart';
@@ -49,7 +50,7 @@ void main() {
     for (final id in content.phrases.keys) {
       if (vocabPhraseIds.contains(id) || letterPhraseIds.contains(id) || balloonPhraseIds.contains(id) || tracePhraseIds.contains(id) ||
           viLetterPhraseIds.contains(id) || talkPhraseIds.contains(id) || traceNumberPhraseIds.contains(id) ||
-          viTonePhraseIds.contains(id) || comparePhraseIds.contains(id)) {
+          viTonePhraseIds.contains(id) || comparePhraseIds.contains(id) || coloringPhraseIds.contains(id)) {
         continue;
       }
       if (numberPhraseIds.contains(id)) continue;
@@ -149,6 +150,30 @@ void main() {
       await check(q.promptId, q.promptId, q.promptVars);
       await check(q.rightId, q.rightId, q.rightVars);
     }
+
+    // Coloring: with the vars the coloring screens build. Every request (region x colour) is
+    // checked by key; a crayon, a request and a praise go through say().
+    for (final c in coloringPalette) {
+      for (final part in voice.utterance('coloring_color', vars: coloringColorVars(c)).parts) {
+        if (clips.assetFor(part) == null) missing.add(part.key);
+      }
+    }
+    for (final page in content.coloring) {
+      for (final r in page.regions) {
+        for (final c in guidedColors) {
+          for (final part in voice.utterance('coloring_ask', vars: coloringAskVars(r, c)).parts) {
+            if (clips.assetFor(part) == null) missing.add(part.key);
+          }
+        }
+        for (final part in voice.utterance('coloring_right', vars: coloringRightVars(r)).parts) {
+          if (clips.assetFor(part) == null) missing.add(part.key);
+        }
+      }
+    }
+    final snowman = content.coloring.first;
+    await check('coloring_color', 'coloring_color', coloringColorVars(coloringPalette.first));
+    await check('coloring_ask', 'coloring_ask', coloringAskVars(snowman.regions.first, guidedColors.last));
+    await check('coloring_right', 'coloring_right', coloringRightVars(snowman.regions.last));
 
     // Talk: exactly as the talk screen says them, with the item's text rendered first.
     final names = Names(en: defaults.nameEn, vi: defaults.nameVi);
