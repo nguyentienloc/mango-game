@@ -5,7 +5,7 @@ import '../../features/games/trace/tone_trace.dart';
 import '../profile/names.dart';
 import 'utterance.dart';
 
-enum UtteranceKind { fixed, vocab, trace, balloon, numbers, viLetters, talk, traceNumbers, viTones, compare }
+enum UtteranceKind { fixed, vocab, trace, balloon, numbers, viLetters, talk, traceNumbers, viTones, compare, memory }
 
 class PlannedUtterance {
   const PlannedUtterance(this.utterance, this.kind);
@@ -45,6 +45,12 @@ const comparePictureIds = ['compare_right_more', 'compare_right_fewer'];
 const compareNumberIds = ['compare_ask', 'compare_right_gt', 'compare_right_lt', 'compare_right_eq'];
 const comparePhraseIds = [...comparePictureIds, ...compareNumberIds];
 
+/// Memory game: a flipped card's English word on its own ({Word}!). It is the first part of
+/// vocab_correct too, so the two games share one clip per word.
+const memoryWordPhraseId = 'memory_word';
+const memoryPhraseIds = [memoryWordPhraseId];
+Map<String, String> memoryWordVars(VocabItem w) => vocabVars(w);
+
 /// Talk-with-Elsa phrases that need an item: `talk_question` ({question}) and
 /// `talk_say_after` ({model}). The two other talk phrases (`talk_again`,
 /// `talk_hold_hint`) are plain fixed phrases.
@@ -72,7 +78,7 @@ List<PlannedUtterance> enumerateUtterances(ContentBundle content, Names names) {
     if (vocabPhraseIds.contains(id) || letterPhraseIds.contains(id) || tracePhraseIds.contains(id) ||
         balloonPhraseIds.contains(id) || numberPhraseIds.contains(id) || viLetterPhraseIds.contains(id) ||
         talkPhraseIds.contains(id) || traceNumberPhraseIds.contains(id) || viTonePhraseIds.contains(id) ||
-        comparePhraseIds.contains(id)) {
+        comparePhraseIds.contains(id) || memoryPhraseIds.contains(id)) {
       continue;
     }
     add(id, const {}, UtteranceKind.fixed);
@@ -81,6 +87,9 @@ List<PlannedUtterance> enumerateUtterances(ContentBundle content, Names names) {
     for (final id in vocabPhraseIds) {
       add(id, vocabVars(w), UtteranceKind.vocab);
     }
+  }
+  for (final w in content.vocab) {
+    add(memoryWordPhraseId, memoryWordVars(w), UtteranceKind.memory);
   }
   for (final l in content.lettersEn) {
     add('trace_prompt', {'letter': l.char}, UtteranceKind.trace);

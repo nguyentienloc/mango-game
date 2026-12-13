@@ -160,4 +160,15 @@ void main() {
     expect(keys(UtteranceKind.fixed), containsAll(['vi|So sánh', 'vi|Bên nào nhiều hơn?', 'vi|Bên nào ít hơn?', 'vi|Thử lại nha!', 'vi|Lên cấp rồi! Giỏi quá!']));
     expect(keys(UtteranceKind.fixed).any((k) => k.contains('{a}') || k.contains('{b}')), isFalse);
   });
+
+  test('memory: every vocabulary word said on its own, the same part as vocab_correct says first', () {
+    final memory = keys(UtteranceKind.memory).toSet();
+    expect(memory, hasLength(content.vocab.length));
+    expect(memory, containsAll(['en|Christmas tree!', 'en|Eye!']));
+    // memory_word is one part, the English word, shared with the vocab game's clips.
+    final vocabParts = {for (final p in planned.where((p) => p.kind == UtteranceKind.vocab)) for (final part in p.utterance.parts) part.key};
+    expect(vocabParts, containsAll(memory));
+    expect(keys(UtteranceKind.fixed), containsAll(['vi|Lật thẻ', 'vi|Tìm hai thẻ giống nhau nào!', 'vi|Tìm hình và chữ giống nhau nào!', 'vi|Giống nhau rồi!']));
+    expect(keys(UtteranceKind.fixed).any((k) => k.contains('{Word}')), isFalse);
+  });
 }

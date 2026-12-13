@@ -49,7 +49,7 @@ void main() {
     for (final id in content.phrases.keys) {
       if (vocabPhraseIds.contains(id) || letterPhraseIds.contains(id) || balloonPhraseIds.contains(id) || tracePhraseIds.contains(id) ||
           viLetterPhraseIds.contains(id) || talkPhraseIds.contains(id) || traceNumberPhraseIds.contains(id) ||
-          viTonePhraseIds.contains(id) || comparePhraseIds.contains(id)) {
+          viTonePhraseIds.contains(id) || comparePhraseIds.contains(id) || memoryPhraseIds.contains(id)) {
         continue;
       }
       if (numberPhraseIds.contains(id)) continue;
@@ -148,6 +148,11 @@ void main() {
     ]) {
       await check(q.promptId, q.promptId, q.promptVars);
       await check(q.rightId, q.rightId, q.rightVars);
+    }
+
+    // Memory: every word as the memory screen says it on a flip.
+    for (final w in content.vocab) {
+      await check(memoryWordPhraseId, memoryWordPhraseId, memoryWordVars(w));
     }
 
     // Talk: exactly as the talk screen says them, with the item's text rendered first.
