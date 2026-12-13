@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
-import 'coloring_palette.dart';
+import 'coloring_palette_ui.dart';
 
 /// The ten big crayons in two rows of five; the chosen one is bigger with a gold ring.
 class PaletteBar extends StatelessWidget {

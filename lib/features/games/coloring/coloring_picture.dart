@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../core/content/coloring.dart';
-import 'coloring_palette.dart';
+import 'coloring_palette_ui.dart';
 
 /// How far around a tap that misses every region a region is still looked for (unit box).
 const coloringTapSlop = 0.025;

@@ -15,7 +15,7 @@ import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
 import '../../reward/reward_screen.dart';
 import 'coloring_logic.dart';
-import 'coloring_palette.dart';
+import 'coloring_palette_ui.dart';
 import 'coloring_picture.dart';
 import 'palette_bar.dart';
 

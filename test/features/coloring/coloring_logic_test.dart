@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xoai_castle/core/content/coloring.dart';
 import 'package:xoai_castle/core/progress/item_stat.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_logic.dart';
-import 'package:xoai_castle/features/games/coloring/coloring_palette.dart';
+import 'package:xoai_castle/features/games/coloring/coloring_palette_ui.dart';
 
 ColoringRegion _r(String id) => ColoringRegion(id: id, vi: 'vi $id', en: id, shapes: const [EllipseShape(0.5, 0.5, 0.1, 0.1)]);
 

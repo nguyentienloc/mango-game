@@ -5,7 +5,7 @@ import 'package:xoai_castle/core/content/coloring.dart';
 import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/models.dart';
-import 'package:xoai_castle/features/games/coloring/coloring_palette.dart';
+import 'package:xoai_castle/features/games/coloring/coloring_palette_ui.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_picker_screen.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_picture.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_screen.dart';

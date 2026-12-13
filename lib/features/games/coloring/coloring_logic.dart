@@ -3,7 +3,7 @@ import 'dart:math';
 import '../../../core/coloring/coloring_store.dart';
 import '../../../core/content/coloring.dart';
 import '../../../core/progress/item_stat.dart';
-import 'coloring_palette.dart';
+import 'coloring_palette_ui.dart';
 
 /// Free colouring: the picture's fills with step-by-step undo (🗑 is a step too).
 class FillBoard {
