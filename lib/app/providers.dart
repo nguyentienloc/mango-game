@@ -14,6 +14,7 @@ import '../core/progress/item_stats_store.dart';
 import '../core/progress/progress_resetter.dart';
 import '../core/screen/screen_awake.dart';
 import '../core/screen/screen_dimmer.dart';
+import '../core/screen/screen_orientation.dart';
 import '../core/rewards/reward_store.dart';
 import '../core/session/session_store.dart';
 import '../core/speech/speech_recognizer.dart';
@@ -90,6 +91,9 @@ final storyPlayerFactoryProvider = Provider<StoryPlayerFactory>(
 final connectivityProbeProvider = Provider<ConnectivityProbe>((ref) => const DnsConnectivityProbe());
 
 final screenAwakeProvider = Provider<ScreenAwake>((ref) => const WakelockScreenAwake());
+
+/// Lets a story video turn sideways and back to portrait (a fake in widget tests).
+final screenOrientationProvider = Provider<ScreenOrientation>((ref) => const SystemScreenOrientation());
 
 /// Dims the screen while a story is only listened to (a fake in widget tests).
 final screenDimmerProvider = Provider<ScreenDimmer>((ref) => const NoopScreenDimmer());

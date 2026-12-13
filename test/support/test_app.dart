@@ -15,6 +15,7 @@ import 'package:xoai_castle/core/progress/progress_resetter.dart';
 import 'package:xoai_castle/core/rewards/reward_store.dart';
 import 'package:xoai_castle/core/screen/screen_awake.dart';
 import 'package:xoai_castle/core/screen/screen_dimmer.dart';
+import 'package:xoai_castle/core/screen/screen_orientation.dart';
 import 'package:xoai_castle/core/session/session_store.dart';
 import 'package:xoai_castle/core/speech/speech_recognizer.dart';
 import 'package:xoai_castle/core/stories/story_store.dart';
@@ -48,6 +49,7 @@ Widget testApp({
   ScreenDimmer? screenDimmer,
   NotificationPermission? notificationPermission,
   BackgroundPlayback? backgroundPlayback,
+  ScreenOrientation? screenOrientation,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -81,6 +83,7 @@ Widget testApp({
       screenDimmerProvider.overrideWithValue(screenDimmer ?? FakeScreenDimmer()),
       notificationPermissionProvider.overrideWithValue(notificationPermission ?? FakeNotificationPermission()),
       backgroundPlaybackProvider.overrideWithValue(backgroundPlayback ?? FakeBackgroundPlayback()),
+      screenOrientationProvider.overrideWithValue(screenOrientation ?? FakeScreenOrientation()),
       animationsEnabledProvider.overrideWithValue(animations),
       snowfallEnabledProvider.overrideWithValue(animations),
     ],

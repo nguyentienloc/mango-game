@@ -6,6 +6,7 @@ import 'package:xoai_castle/app/animation_flags.dart';
 import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/models.dart';
+import 'package:xoai_castle/core/screen/screen_orientation.dart';
 import 'package:xoai_castle/features/story/night_sky.dart';
 import 'package:xoai_castle/features/story/story_end_screen.dart';
 import 'package:xoai_castle/features/story/story_grid_screen.dart';
@@ -48,7 +49,7 @@ final _playPause = find.byKey(const Key('story-playpause'));
 final _remaining = find.byKey(const Key('story-remaining'));
 
 class _Env {
-  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.dimmer, this.permission, this.background);
+  _Env(this.tts, this.players, this.awake, this.probe, this.run, this.dimmer, this.permission, this.background, this.orientation);
 
   final FakeTts tts;
   final FakeStoryPlayers players;
@@ -58,6 +59,7 @@ class _Env {
   final FakeScreenDimmer dimmer;
   final FakeNotificationPermission permission;
   final FakeBackgroundPlayback background;
+  final FakeScreenOrientation orientation;
 
   FakeStoryPlayer get player => players.last;
 
@@ -97,6 +99,14 @@ void main() {
     DateTime Function()? now,
     bool grant = true,
   }) async {
+    // The app is portrait only (the test surface is 800x600): hold the phone upright
+    // unless the test chose a size. Only a video may be turned sideways (see [turn]).
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+    if (view.width > view.height) {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+    }
     final tts = FakeTts();
     final players = FakeStoryPlayers();
     final awake = FakeScreenAwake();
@@ -104,6 +114,7 @@ void main() {
     final dimmer = FakeScreenDimmer();
     final permission = FakeNotificationPermission(grant: grant);
     final background = FakeBackgroundPlayback();
+    final orientation = FakeScreenOrientation();
     final run = StoryRun(
       setup: setup,
       library: StoryLibrary(bundled: stories, user: const [], hidden: const {}),
@@ -119,6 +130,7 @@ void main() {
         screenDimmer: dimmer,
         notificationPermission: permission,
         backgroundPlayback: background,
+        screenOrientation: orientation,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -132,7 +144,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await settle(tester);
-    return _Env(tts, players, awake, probe, run, dimmer, permission, background);
+    return _Env(tts, players, awake, probe, run, dimmer, permission, background, orientation);
   }
 
   Future<void> pick(WidgetTester tester, List<String> ids) async {
@@ -1134,6 +1146,157 @@ void main() {
       await settle(tester);
       expect(find.byType(StoryEndScreen), findsOneWidget, reason: 'cut at the cap after only ~10 s paused');
       await expectEndThenHome(tester, env, _bye);
+    });
+  });
+
+  group('video sideways', () {
+    final overlay = find.byKey(const Key('story-landscape-overlay'));
+    final shield = find.byKey(const Key('story-touch-shield'));
+    final video = find.byKey(const Key('fake-story-video'));
+
+    double overlayOpacity(WidgetTester tester) => tester.widget<AnimatedOpacity>(overlay).opacity;
+
+    bool allowsLandscape(List<DeviceOrientation> o) =>
+        o.contains(DeviceOrientation.landscapeLeft) || o.contains(DeviceOrientation.landscapeRight);
+
+    /// The phone turned sideways (or back) while the player is up.
+    Future<void> turn(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('watch mode lets the phone turn sideways; portrait only again after 🏠', (tester) async {
+      final env = await pumpGrid(tester, setup: _watch);
+      expect(env.orientation.calls, isEmpty, reason: 'the grid stays portrait');
+      await play(tester, env, [_a, _b]);
+      expect(env.orientation.calls, [portraitOrLandscape]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(env.orientation.calls, hasLength(1), reason: 'unchanged between stories');
+      await tester.tap(_home);
+      await tester.pump();
+      expect(env.orientation.current, portraitOnly);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.orientation.calls, [portraitOrLandscape, portraitOnly]);
+    });
+
+    testWidgets('portrait only again when the playlist ends by itself, and when the player is torn down', (tester) async {
+      var env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      expect(find.byType(StoryEndScreen), findsOneWidget);
+      expect(env.orientation.calls, [portraitOrLandscape, portraitOnly]);
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a]);
+      await tester.pumpWidget(const SizedBox());
+      expect(env.orientation.calls, [portraitOrLandscape, portraitOnly]);
+    });
+
+    testWidgets('listen mode never allows sideways', (tester) async {
+      final env = await pumpGrid(tester);
+      await play(tester, env, [_a, _b]);
+      await emit(tester, env, StoryPlayerState.playing);
+      await emit(tester, env, StoryPlayerState.ended);
+      await settle(tester);
+      await tester.tap(_home);
+      await settle(tester);
+      await expectEndThenHome(tester, env, _bye);
+      expect(env.orientation.calls.where(allowsLandscape), isEmpty);
+      expect(env.orientation.current, portraitOnly);
+    });
+
+    testWidgets('sideways (640x360): the video fills the screen; only 🏠 and ⏸ on top, gone after 3 s, back on a tap', (tester) async {
+      addTearDown(tester.view.reset);
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a, _b]);
+      env.player.knownDuration = const Duration(minutes: 10);
+      await emit(tester, env, StoryPlayerState.playing);
+      await tester.pump();
+      await emitPosition(tester, env, const Duration(minutes: 1));
+      expect(find.byKey(const Key('story-progress')), findsOneWidget, reason: 'portrait shows the progress');
+      await turn(tester, const Size(640, 360));
+      expect(tester.takeException(), isNull);
+
+      expect(tester.getRect(video), const Rect.fromLTWH(0, 0, 640, 360), reason: 'the whole screen');
+      expect(find.byKey(const Key('story-progress')), findsNothing);
+      expect(_next, findsNothing);
+      expect(overlayOpacity(tester), 1);
+      for (final b in [_home, _playPause]) {
+        final r = tester.getRect(b);
+        expect(r.left, greaterThanOrEqualTo(0));
+        expect(r.top, greaterThanOrEqualTo(0));
+        expect(r.right, lessThanOrEqualTo(640));
+        expect(r.bottom, lessThanOrEqualTo(360));
+      }
+      expect(find.text('⏸️'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 2900));
+      expect(overlayOpacity(tester), 1);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(overlayOpacity(tester), 0, reason: 'hidden 3 s after showing');
+      expect(find.ancestor(of: _playPause, matching: find.byWidgetPredicate((w) => w is IgnorePointer && w.ignoring)), findsWidgets,
+          reason: 'a hidden button cannot be pressed');
+
+      // A tap on the video only brings the buttons back; it never reaches the video.
+      await tester.tapAt(const Offset(480, 270));
+      await tester.pump();
+      expect(overlayOpacity(tester), 1);
+      expect(env.player.plays + env.player.pauses, 0);
+      expect(find.ancestor(of: video, matching: find.byWidgetPredicate((w) => w is IgnorePointer && w.ignoring)), findsWidgets);
+      expect(tester.hitTestOnBinding(const Offset(480, 270)).path.any((e) => e.target == tester.renderObject(shield)), isTrue);
+
+      // ⏸ works while shown and keeps the buttons up for another 3 s.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(_playPause);
+      await tester.pump();
+      expect(env.player.pauses, 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(overlayOpacity(tester), 1);
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(overlayOpacity(tester), 0);
+    });
+
+    testWidgets('turning back upright shows the normal controls again', (tester) async {
+      addTearDown(tester.view.reset);
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a, _b]);
+      await turn(tester, const Size(640, 360));
+      expect(_next, findsNothing);
+      await turn(tester, const Size(360, 640));
+      expect(tester.takeException(), isNull);
+      expect(_next, findsOneWidget);
+      expect(overlay, findsNothing);
+      await tester.tap(_next);
+      await tester.pump();
+      expect(env.player.loaded, [_a, _b]);
+    });
+
+    testWidgets('🏠 from sideways ends with good night, no overflow', (tester) async {
+      addTearDown(tester.view.reset);
+      final env = await pumpGrid(tester, setup: _watch);
+      await play(tester, env, [_a]);
+      await turn(tester, const Size(640, 360));
+      await tester.tap(_home);
+      await tester.pump();
+      expect(env.orientation.current, portraitOnly);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(StoryEndScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await turn(tester, const Size(360, 640));
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(find.text('open'), findsOneWidget);
     });
   });
 

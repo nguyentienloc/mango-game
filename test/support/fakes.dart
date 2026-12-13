@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:xoai_castle/core/content/models.dart';
@@ -16,6 +17,7 @@ import 'package:xoai_castle/core/rewards/reward_state.dart';
 import 'package:xoai_castle/core/rewards/reward_store.dart';
 import 'package:xoai_castle/core/screen/screen_awake.dart';
 import 'package:xoai_castle/core/screen/screen_dimmer.dart';
+import 'package:xoai_castle/core/screen/screen_orientation.dart';
 import 'package:xoai_castle/core/session/session_store.dart';
 import 'package:xoai_castle/core/speech/speech_recognizer.dart';
 import 'package:xoai_castle/core/voice/clip_player.dart';
@@ -334,6 +336,17 @@ class FakeScreenAwake implements ScreenAwake {
 
   @override
   Future<void> disable() async => on = false;
+}
+
+/// Records every set of allowed orientations, in order.
+class FakeScreenOrientation implements ScreenOrientation {
+  final calls = <List<DeviceOrientation>>[];
+
+  /// The orientations allowed now (the app starts portrait only).
+  List<DeviceOrientation> get current => calls.isEmpty ? portraitOnly : calls.last;
+
+  @override
+  Future<void> allow(List<DeviceOrientation> orientations) async => calls.add(List.of(orientations));
 }
 
 /// Records whether the screen is dimmed.
