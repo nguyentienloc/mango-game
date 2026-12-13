@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 17,
   "items": [
     { "id": "greet_vi", "lang": "vi", "text": "Chào {name_vi}! Hôm nay mình chơi gì nào?", "group": "greet" },
     { "id": "greet_en", "lang": "en", "text": "Hi {name_en}! Let's play!", "group": "greet" },
@@ -66,6 +66,12 @@
     { "id": "compare_right_eq", "group": "compare", "parts": [ { "lang": "vi", "text": "Đúng rồi!" }, { "lang": "vi", "text": "{a}" }, { "lang": "vi", "text": "bằng" }, { "lang": "vi", "text": "{b}" } ] },
     { "id": "compare_try_again", "lang": "vi", "text": "Thử lại nha!", "group": "compare" },
     { "id": "compare_level_up", "lang": "vi", "text": "Lên cấp rồi! Giỏi quá!", "group": "compare" },
+    { "id": "game_memory", "lang": "vi", "text": "Lật thẻ", "group": "memory" },
+    { "id": "memory_prompt", "lang": "vi", "text": "Tìm hai thẻ giống nhau nào!", "group": "memory" },
+    { "id": "memory_prompt_words", "lang": "vi", "text": "Tìm hình và chữ giống nhau nào!", "group": "memory" },
+    { "id": "memory_word", "lang": "en", "text": "{Word}!", "group": "memory" },
+    { "id": "memory_match", "lang": "vi", "text": "Giống nhau rồi!", "group": "memory" },
+    { "id": "memory_level_up", "lang": "vi", "text": "Lên cấp rồi! Giỏi quá!", "group": "memory" },
     { "id": "game_story", "lang": "vi", "text": "Nghe chuyện", "group": "story" },
     { "id": "story_pick", "lang": "vi", "text": "{name_vi} chọn truyện muốn nghe nào!", "group": "story" },
     { "id": "story_error", "lang": "vi", "text": "Truyện này chưa mở được, mình nghe truyện tiếp nhé!", "group": "story" },

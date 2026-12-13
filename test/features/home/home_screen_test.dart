@@ -8,6 +8,7 @@ import 'package:xoai_castle/core/updater/app_updater.dart';
 import 'package:xoai_castle/features/castle/castle_screen.dart';
 import 'package:xoai_castle/features/games/balloon/balloon_screen.dart';
 import 'package:xoai_castle/features/games/compare/compare_screen.dart';
+import 'package:xoai_castle/features/games/memory/memory_screen.dart';
 import 'package:xoai_castle/features/games/talk/talk_screen.dart';
 import 'package:xoai_castle/features/games/trace/trace_chooser_screen.dart';
 import 'package:xoai_castle/features/games/trace/trace_screen.dart';
@@ -271,21 +272,33 @@ void main() {
     expect(tts.texts.indexOf('So sánh'), lessThan(tts.texts.indexWhere((t) => t.startsWith('Bên nào'))));
   });
 
-  testWidgets('the scales button comes right before the moon', (tester) async {
-    await pumpHome(tester);
-    final emojis = [for (final b in tester.widgetList<BigButton>(find.byType(BigButton))) b.emoji];
-    expect(emojis, ['🎁', '🎈', '✏️', '🗣️', '🇻🇳', '⚖️', '🌙']);
+  testWidgets('the cards button says "Lật thẻ" and opens the memory game', (tester) async {
+    final tts = await pumpHome(tester);
+    await tester.tap(find.text('🃏'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tts.texts, contains('Lật thẻ'));
+    expect(find.byType(MemoryScreen), findsOneWidget);
+    // Named before the game's first prompt.
+    expect(tts.texts.indexOf('Lật thẻ'), lessThan(tts.texts.indexOf('Tìm hai thẻ giống nhau nào!')));
   });
 
-  testWidgets('fits a 360x640 phone with all seven game buttons', (tester) async {
+  testWidgets('the scales and cards buttons come right before the moon', (tester) async {
+    await pumpHome(tester);
+    final emojis = [for (final b in tester.widgetList<BigButton>(find.byType(BigButton))) b.emoji];
+    expect(emojis, ['🎁', '🎈', '✏️', '🗣️', '🇻🇳', '⚖️', '🃏', '🌙']);
+  });
+
+  testWidgets('fits a 360x640 phone with all eight game buttons', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pumpHome(tester);
     expect(tester.takeException(), isNull);
     final buttons = find.byType(BigButton);
-    expect(buttons, findsNWidgets(7));
-    for (var i = 0; i < 7; i++) {
+    expect(buttons, findsNWidgets(8));
+    for (var i = 0; i < 8; i++) {
       final r = tester.getRect(buttons.at(i));
       expect(r.left, greaterThanOrEqualTo(0));
       expect(r.right, lessThanOrEqualTo(360));
@@ -295,13 +308,13 @@ void main() {
     expect(lock.bottom, lessThanOrEqualTo(640));
   });
 
-  // Seven buttons: 4 + 3 rows, and the castle + Elsa scale down instead of clipping.
+  // Eight buttons: 4 + 4 rows, and the castle + Elsa scale down instead of clipping.
   for (final c in [
     (name: '360x640', w: 360.0, h: 640.0, top: 0.0, bottom: 0.0),
     (name: '360x640 with status and navigation bars', w: 360.0, h: 640.0, top: 24.0, bottom: 48.0),
     (name: '393x873', w: 393.0, h: 873.0, top: 0.0, bottom: 0.0),
   ]) {
-    testWidgets('home at ${c.name}: no overflow, 7 hittable buttons in rows of 4+3, Elsa and castle fully visible', (tester) async {
+    testWidgets('home at ${c.name}: no overflow, 8 hittable buttons in rows of 4+4, Elsa and castle fully visible', (tester) async {
       tester.view.physicalSize = Size(c.w, c.h);
       tester.view.devicePixelRatio = 1;
       tester.view.padding = FakeViewPadding(top: c.top, bottom: c.bottom);
@@ -311,9 +324,9 @@ void main() {
       expect(tester.takeException(), isNull);
       final screen = Offset.zero & Size(c.w, c.h);
       final buttons = find.byType(BigButton);
-      expect(buttons, findsNWidgets(7));
+      expect(buttons, findsNWidgets(8));
       final rows = <double>{};
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < 8; i++) {
         final r = tester.getRect(buttons.at(i));
         expect(screen.contains(r.topLeft) && screen.contains(r.bottomRight), isTrue, reason: 'button $i $r');
         rows.add(r.top);
@@ -321,8 +334,8 @@ void main() {
         final hits = tester.hitTestOnBinding(r.center).path.map((e) => e.target).whereType<RenderObject>();
         expect(hits.any((t) => t == tester.renderObject(buttons.at(i))), isTrue, reason: 'button $i not hittable');
       }
-      expect(rows.length, 2, reason: 'rows of 4+3');
-      final firstRow = [for (var i = 0; i < 7; i++) tester.getRect(buttons.at(i))].where((r) => r.top == rows.reduce((a, b) => a < b ? a : b));
+      expect(rows.length, 2, reason: 'rows of 4+4');
+      final firstRow = [for (var i = 0; i < 8; i++) tester.getRect(buttons.at(i))].where((r) => r.top == rows.reduce((a, b) => a < b ? a : b));
       expect(firstRow.length, 4);
       final elsa = tester.getRect(find.byWidgetPredicate((w) => w is CharacterView && w.id == 'elsa'));
       expect(screen.contains(elsa.topLeft) && screen.contains(elsa.bottomRight), isTrue, reason: 'Elsa $elsa');

@@ -20,6 +20,7 @@ import '../../shared/snowflake_counter.dart';
 import '../castle/castle_screen.dart';
 import '../games/balloon/balloon_screen.dart';
 import '../games/compare/compare_screen.dart';
+import '../games/memory/memory_screen.dart';
 import '../games/talk/talk_screen.dart';
 import '../games/trace/trace_chooser_screen.dart';
 import '../games/vi_letters/vi_letters_screen.dart';
@@ -89,6 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _GameEntry('🗣️', 'game_talk', (_) => const TalkScreen()),
       _GameEntry('🇻🇳', 'game_vi', (_) => const VietnameseLettersScreen()),
       _GameEntry('⚖️', 'game_compare', (_) => const CompareScreen()),
+      _GameEntry('🃏', 'game_memory', (_) => const MemoryScreen()),
       // Story time: a small sum for the grown-up first; the right answer replaces it with the setup.
       _GameEntry('🌙', 'game_story', (_) => MathGateScreen(onPassed: (_) => const StorySetupScreen())),
     ];
