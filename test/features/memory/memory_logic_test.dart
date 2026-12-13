@@ -23,13 +23,56 @@ void main() {
       expect([for (var l = 1; l <= 5; l++) memoryMatchesWords(l)], [false, false, false, false, true]);
     });
 
-    test('level up when the flips are at most 2 x pairs + 2, up to level 5', () {
-      expect(nextMemoryLevel(1, flips: 6, pairs: 2), 2);
-      expect(nextMemoryLevel(1, flips: 4, pairs: 2), 2);
-      expect(nextMemoryLevel(1, flips: 7, pairs: 2), 1);
-      expect(nextMemoryLevel(4, flips: 14, pairs: 6), 5);
-      expect(nextMemoryLevel(4, flips: 15, pairs: 6), 4);
-      expect(nextMemoryLevel(5, flips: 12, pairs: 6), 5);
+    test('level up when the wrong guesses are at most the pairs, up to level 5', () {
+      expect(nextMemoryLevel(1, mismatches: 0, pairs: 2), 2);
+      expect(nextMemoryLevel(1, mismatches: 2, pairs: 2), 2);
+      expect(nextMemoryLevel(1, mismatches: 3, pairs: 2), 1);
+      expect(nextMemoryLevel(3, mismatches: 4, pairs: 4), 4);
+      expect(nextMemoryLevel(4, mismatches: 6, pairs: 6), 5);
+      expect(nextMemoryLevel(4, mismatches: 7, pairs: 6), 4);
+      expect(nextMemoryLevel(5, mismatches: 0, pairs: 6), 5);
+    });
+
+    test('a player with perfect memory levels up on every board, at every level', () {
+      // Plays a found-pair-first strategy: a known pair is taken at once; otherwise an unseen
+      // card, then its known partner or another unseen card.
+      int play(MemoryBoard b, Random random) {
+        final seen = <int, String>{};
+        int? knownPair() {
+          for (final e in seen.entries) {
+            if (b.isMatched(e.key)) continue;
+            if (seen.entries.any((o) => o.key != e.key && o.value == e.value && !b.isMatched(o.key))) return e.key;
+          }
+          return null;
+        }
+
+        List<int> unseen() => [for (var i = 0; i < b.cards.length; i++) if (!seen.containsKey(i)) i];
+        while (!b.isComplete) {
+          final known = knownPair();
+          final first = known ?? (unseen()..shuffle(random)).first;
+          final id = b.cards[first].item.id;
+          seen[first] = id;
+          expect(b.flip(first), FlipResult.first);
+          final partner = seen.entries
+              .where((e) => e.key != first && e.value == id && !b.isMatched(e.key))
+              .map((e) => e.key)
+              .firstOrNull;
+          final second = partner ?? (unseen()..shuffle(random)).first;
+          seen[second] = b.cards[second].item.id;
+          if (b.flip(second) == FlipResult.mismatch) b.hideOpen();
+        }
+        return b.mismatches;
+      }
+
+      final random = Random(42);
+      for (var level = 1; level <= memoryMaxLevel; level++) {
+        for (var game = 0; game < 500; game++) {
+          final b = MemoryBoard(buildMemoryDeck(level: level, words: words, random: random));
+          final misses = play(b, random);
+          expect(nextMemoryLevel(level, mismatches: misses, pairs: b.pairCount), min(level + 1, memoryMaxLevel),
+              reason: 'level $level game $game: $misses misses for ${b.pairCount} pairs');
+        }
+      }
     });
 
     test('the level is the mastery of memory:level; no stat (or a reset) is level 1', () async {

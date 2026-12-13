@@ -20,10 +20,11 @@ int memoryPairCount(int level) => switch (level.clamp(1, memoryMaxLevel)) {
 /// Level 5 pairs each picture with a card that shows its English word.
 bool memoryMatchesWords(int level) => level >= memoryMaxLevel;
 
-/// One level up when the board was cleared in at most 2 x pairs + 2 card flips
-/// (every pair found right away, plus one wrong guess), up to [memoryMaxLevel].
-int nextMemoryLevel(int level, {required int flips, required int pairs}) =>
-    flips <= 2 * pairs + 2 ? min(level + 1, memoryMaxLevel) : level;
+/// One level up when the board was cleared with at most one wrong guess (two different
+/// cards turned up) per pair, up to [memoryMaxLevel]. Unseen cards can't be known, so even a
+/// perfect memory needs some wrong guesses; with one per pair it always levels up.
+int nextMemoryLevel(int level, {required int mismatches, required int pairs}) =>
+    mismatches <= pairs ? min(level + 1, memoryMaxLevel) : level;
 
 int memoryLevelOf(Map<String, ItemStat> stats) => (stats[memoryLevelKey]?.mastery ?? 0).clamp(0, memoryMaxLevel - 1) + 1;
 

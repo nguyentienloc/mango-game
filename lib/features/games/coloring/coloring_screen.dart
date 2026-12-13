@@ -5,6 +5,7 @@ import '../../../app/providers.dart';
 import '../../../app/reward_controller.dart';
 import '../../../core/coloring/coloring_store.dart';
 import '../../../core/content/coloring.dart';
+import '../../../core/progress/item_stat.dart';
 import '../../../core/session/session_store.dart';
 import '../../../core/time.dart';
 import '../../../core/voice/say_capped.dart';
@@ -20,7 +21,8 @@ import 'coloring_picture.dart';
 import 'palette_bar.dart';
 
 /// 🎨 One picture to colour. Free ([guided] false): pick a crayon, tap a region; ↩ undo,
-/// 🗑 clear, ✅ saves (a fully coloured picture also earns a round). Leaving saves too.
+/// 🗑 clear, ✅ saves (finishing an unfinished picture also earns a round, once per picture a
+/// day). Leaving saves a recoloured picture too, but never wipes it.
 /// Guided: Elsa asks for 5 regions in given colours ("Tô cái mũ màu đỏ nào!") on a blank
 /// copy of the picture; the saved picture is not touched.
 class ColoringScreen extends ConsumerStatefulWidget {
@@ -91,8 +93,9 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
 
   /// Free mode keeps a changed picture when the child leaves without ✅. Runs while the
   /// route is popping (still mounted); the list of saved pictures reloads afterwards.
+  /// An emptied picture (🗑) is not saved: only ✅ removes a picture from the gallery.
   void _saveOnLeave() {
-    if (widget.guided || !_board.changed) return;
+    if (widget.guided || !_board.changed || _board.fills.isEmpty) return;
     final container = ProviderScope.containerOf(context, listen: false);
     ref.read(coloringStoreProvider).save(widget.page.id, _board.fills).then(
           (_) => container.invalidate(coloredPagesProvider),
@@ -192,18 +195,40 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
         .pushReplacement(MaterialPageRoute<void>(builder: (_) => RewardScreen(outcome: outcome, popToRoot: true)));
   }
 
-  /// ✅ in free mode: save; a picture coloured all over in this visit also earns a round.
+  /// Whether a finished picture still earns today: one round per picture a day.
+  Future<bool> _claimPaidToday(DateTime now) async {
+    final key = coloringPaidKey(widget.page.id);
+    final store = ref.read(itemStatsStoreProvider);
+    final last = (await store.loadByPrefix(key))[key]?.lastSeen;
+    if (last != null && dayKey(last) == dayKey(now)) return false;
+    await store.save(ItemStat(key: key, lastSeen: now));
+    return true;
+  }
+
+  /// ✅ in free mode: save; turning an unfinished picture into a finished one in this visit
+  /// also earns a round (once per picture a day). Untouched: just leave.
   void _done() {
     if (_finishing) return;
+    if (!_board.changed) {
+      _home();
+      return;
+    }
     _guard(() async {
       setState(() => _finishing = true);
-      final earned = _board.changed && _board.isComplete(widget.page);
-      await ref.read(coloringStoreProvider).save(widget.page.id, _board.fills);
+      final page = widget.page;
+      final finished = !FillBoard(widget.saved).isComplete(page) && _board.isComplete(page);
+      await ref.read(coloringStoreProvider).save(page.id, _board.fills);
       ref.invalidate(coloredPagesProvider);
+      final earned = finished && await _claimPaidToday(ref.read(clockProvider)());
       if (!mounted) return;
       _leavingByUs = true;
       if (!earned) {
-        await sayCapped(_voice, 'coloring_saved');
+        // An emptied picture is gone from the gallery: nothing to praise.
+        if (_board.fills.isEmpty) {
+          _voice.say('go_home');
+        } else {
+          await sayCapped(_voice, 'coloring_saved');
+        }
         if (mounted) Navigator.of(context).pop();
         return;
       }

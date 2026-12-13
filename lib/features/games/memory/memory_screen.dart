@@ -21,7 +21,7 @@ import 'memory_logic.dart';
 
 /// 🃏 Lật thẻ: flip two cards to find a pair of the same picture. Elsa says each card's English
 /// word. Levels: 4, 6, 8 and 12 cards, then 12 cards pairing each picture with its word.
-/// A board cleared in at most 2 x pairs + 2 flips moves up a level.
+/// A board cleared with at most one wrong guess per pair moves up a level.
 class MemoryScreen extends ConsumerStatefulWidget {
   const MemoryScreen({super.key});
 
@@ -143,7 +143,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
           correct: firstTries,
           total: board.pairCount,
         ));
-    final next = nextMemoryLevel(_level, flips: board.flips, pairs: board.pairCount);
+    final next = nextMemoryLevel(_level, mismatches: board.mismatches, pairs: board.pairCount);
     if (next != _level) await saveMemoryLevel(ref.read(itemStatsStoreProvider), next, now);
     final outcome = await ref.read(rewardStateProvider.notifier).completeRound(firstTries);
     if (!mounted) return;

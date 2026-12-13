@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xoai_castle/core/coloring/coloring_store.dart';
@@ -5,6 +7,8 @@ import 'package:xoai_castle/core/content/coloring.dart';
 import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/models.dart';
+import 'package:xoai_castle/core/progress/item_stat.dart';
+import 'package:xoai_castle/features/games/coloring/coloring_logic.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_palette_ui.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_picker_screen.dart';
 import 'package:xoai_castle/features/games/coloring/coloring_picture.dart';
@@ -231,6 +235,122 @@ void main() {
       expect(rewards.state.snowflakesTotal, 5);
     });
 
+    testWidgets('a finished picture opened again, recoloured and ✅ earns nothing', (tester) async {
+      final tts = FakeTts();
+      final gift = page('gift');
+      final done = {for (final r in gift.regions) r.id: 'blue'};
+      final store = MemoryColoringStore({'gift': done});
+      final sessions = MemorySessionStore();
+      final rewards = MemoryRewardStore();
+      await pumpColoring(tester, tts, p: gift, saved: done, store: store, sessions: sessions, rewards: rewards);
+      await tapRegion(tester, gift, 'box');
+      await tester.tap(find.byKey(const Key('coloring-done')));
+      await settle(tester, 10);
+      expect(find.byType(RewardScreen), findsNothing);
+      expect(find.byType(ColoringScreen), findsNothing);
+      expect(store.pages['gift']!['box'], 'red');
+      expect(tts.texts, contains('Tranh đẹp quá! Elsa cất vào phòng tranh nhé!'));
+      expect(sessions.records, isEmpty);
+      expect(rewards.state.snowflakesTotal, 0);
+    });
+
+    for (final (paidAt, pays) in [(DateTime(2026, 11, 2, 8), false), (DateTime(2026, 11, 1, 20), true)]) {
+      testWidgets('finishing a picture already paid ${pays ? 'yesterday earns' : 'today earns nothing'}', (tester) async {
+        final tts = FakeTts();
+        final gift = page('gift');
+        final last = gift.regions.last.id;
+        final almost = {
+          for (final r in gift.regions)
+            if (r.id != last) r.id: 'blue',
+        };
+        final stats = MemoryItemStatsStore();
+        stats.stats['coloring:paid:gift'] = ItemStat(key: 'coloring:paid:gift', lastSeen: paidAt);
+        final sessions = MemorySessionStore();
+        await tester.pumpWidget(testApp(
+          content: content,
+          tts: tts,
+          itemStats: stats,
+          sessions: sessions,
+          home: ColoringScreen(page: gift, saved: almost),
+        ));
+        await settle(tester, 6);
+        await tapRegion(tester, gift, last);
+        await tester.tap(find.byKey(const Key('coloring-done')));
+        await settle(tester, 10);
+        expect(find.byType(RewardScreen), pays ? findsOneWidget : findsNothing);
+        expect(sessions.records, hasLength(pays ? 1 : 0));
+        expect(stats.stats['coloring:paid:gift']!.lastSeen, pays ? DateTime(2026, 11, 2, 9) : paidAt);
+      });
+    }
+
+    testWidgets('a picture coloured all white is finished and earns', (tester) async {
+      final tts = FakeTts();
+      final rewards = MemoryRewardStore();
+      final snowman = page('snowman');
+      await pumpColoring(tester, tts, p: snowman, rewards: rewards);
+      await tester.tap(find.byKey(const Key('coloring-color-white')));
+      await tester.pump();
+      for (final r in snowman.regions) {
+        await tapRegion(tester, snowman, r.id);
+      }
+      expect(find.text('${snowman.regions.length}/${snowman.regions.length}'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('coloring-done')));
+      await settle(tester, 10);
+      expect(find.byType(RewardScreen), findsOneWidget);
+      expect(rewards.state.snowflakesTotal, 5);
+    });
+
+    testWidgets('✅ on an untouched picture just leaves: no praise, nothing saved', (tester) async {
+      final tts = FakeTts();
+      final store = MemoryColoringStore({
+        'cat': {'tail': 'pink'},
+      });
+      final cat = page('cat');
+      await pumpColoring(tester, tts, p: cat, store: store, saved: const {'tail': 'pink'});
+      await tester.tap(find.byKey(const Key('coloring-done')));
+      await settle(tester, 6);
+      expect(find.byType(ColoringScreen), findsNothing);
+      expect(tts.texts, isNot(contains('Tranh đẹp quá! Elsa cất vào phòng tranh nhé!')));
+      expect(tts.texts.last, 'Về lâu đài nào!');
+      expect(store.pages, {
+        'cat': {'tail': 'pink'},
+      });
+    });
+
+    testWidgets('🗑 then leaving without ✅ keeps the saved picture', (tester) async {
+      final tts = FakeTts();
+      final store = MemoryColoringStore({
+        'cat': {'tail': 'pink'},
+      });
+      final cat = page('cat');
+      await pumpColoring(tester, tts, p: cat, store: store, saved: const {'tail': 'pink'});
+      await tester.tap(find.byKey(const Key('coloring-clear')));
+      await tester.pump();
+      expect(shownFills(tester), isEmpty);
+      await tester.tap(find.byKey(const Key('coloring-home')));
+      await settle(tester, 6);
+      expect(find.byType(ColoringScreen), findsNothing);
+      expect(store.pages, {
+        'cat': {'tail': 'pink'},
+      });
+    });
+
+    testWidgets('🗑 then ✅ removes the picture without praising it', (tester) async {
+      final tts = FakeTts();
+      final store = MemoryColoringStore({
+        'cat': {'tail': 'pink'},
+      });
+      final cat = page('cat');
+      await pumpColoring(tester, tts, p: cat, store: store, saved: const {'tail': 'pink'});
+      await tester.tap(find.byKey(const Key('coloring-clear')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('coloring-done')));
+      await settle(tester, 6);
+      expect(find.byType(ColoringScreen), findsNothing);
+      expect(store.pages, isEmpty);
+      expect(tts.texts, isNot(contains('Tranh đẹp quá! Elsa cất vào phòng tranh nhé!')));
+    });
+
     testWidgets('leaving with 🏠 keeps the picture', (tester) async {
       final tts = FakeTts();
       final store = MemoryColoringStore();
@@ -326,6 +446,58 @@ void main() {
       expect(shownFills(tester), isEmpty);
       expect(tester.widget<ColoringPicture>(find.byKey(const Key('coloring-picture'))).highlight, target.id);
       await settle(tester, 3);
+    });
+
+    test('Elsa never asks for a region smaller than 1.5% of any shipped picture', () {
+      for (final p in content.coloring) {
+        for (var seed = 0; seed < 30; seed++) {
+          final round = GuidedRound.build(p, Random(seed));
+          expect(round.requests.length, inInclusiveRange(4, 5), reason: p.id);
+          for (final q in round.requests) {
+            expect(p.visibleAreas[q.region.id], greaterThanOrEqualTo(0.015), reason: '${p.id}/${q.region.id}');
+          }
+        }
+      }
+    });
+
+    testWidgets('once the region glows, a tap just outside it (within 24 dp) counts', (tester) async {
+      final tts = FakeTts();
+      final snowman = page('snowman');
+      await pumpColoring(tester, tts, p: snowman, guided: true);
+      final target = askedRegion(snowman, tts);
+      final color = askedColor(tts);
+      final wrongColor = guidedColors.firstWhere((c) => c.id != color.id).id;
+      await answer(tester, snowman, tts, color: wrongColor);
+      await settle(tester, 3);
+      await answer(tester, snowman, tts, color: wrongColor);
+      await settle(tester, 3);
+      expect(tester.widget<ColoringPicture>(find.byKey(const Key('coloring-picture'))).highlight, target.id);
+      // A point on another region, 12..20 dp from the target.
+      final rect = tester.getRect(find.byKey(const Key('coloring-picture')));
+      final side = rect.width;
+      Offset? near;
+      for (var i = 0; i < 200 && near == null; i++) {
+        for (var j = 0; j < 200; j++) {
+          final x = (i + 0.5) / 200;
+          final y = (j + 0.5) / 200;
+          final under = snowman.regionAt(x, y);
+          if (under == null || under.id == target.id) continue;
+          if (snowman.isNear(target.id, x, y, 20 / side) && !snowman.isNear(target.id, x, y, 12 / side)) {
+            near = Offset(x, y);
+            break;
+          }
+        }
+      }
+      expect(near, isNotNull);
+      await tester.tap(find.byKey(Key('coloring-color-${color.id}')));
+      await tester.pump();
+      final mark = tts.texts.length;
+      await tester.tapAt(rect.topLeft + Offset(near!.dx * side, near.dy * side));
+      await tester.pump();
+      await settle(tester, 3);
+      expect(tts.texts.sublist(mark), contains('Đúng rồi!'));
+      expect(shownFills(tester), {target.id: color.id});
+      await settle(tester, 15);
     });
 
     testWidgets('a right answer praises with the English name and fills; five make a round with the reward screen',

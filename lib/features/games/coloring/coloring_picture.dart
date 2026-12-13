@@ -8,6 +8,9 @@ import 'coloring_palette_ui.dart';
 /// How far around a tap that misses every region a region is still looked for (unit box).
 const coloringTapSlop = 0.025;
 
+/// While a region glows (Elsa's hint), a tap this close to it (logical pixels) counts as on it.
+const coloringHintTapRadius = 24.0;
+
 /// A coloring page drawn square with thick black outlines; [fills] maps region ids to
 /// palette colour ids. [onRegionTap] gets the region under a tap (the topmost one).
 class ColoringPicture extends StatelessWidget {
@@ -24,7 +27,8 @@ class ColoringPicture extends StatelessWidget {
   final Map<String, String> fills;
   final ValueChanged<ColoringRegion>? onRegionTap;
 
-  /// A region that glows gold: Elsa's request after two misses.
+  /// A region that glows gold: Elsa's request after two misses. A tap within
+  /// [coloringHintTapRadius] of it counts as on it.
   final String? highlight;
 
   /// Thinner outlines for small thumbnails.
@@ -46,7 +50,14 @@ class ColoringPicture extends StatelessWidget {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
-              final r = page.regionAt(d.localPosition.dx / side, d.localPosition.dy / side, slop: coloringTapSlop);
+              final x = d.localPosition.dx / side;
+              final y = d.localPosition.dy / side;
+              final glow = page.region(highlight ?? '');
+              if (glow != null && page.isNear(glow.id, x, y, coloringHintTapRadius / side)) {
+                onTap(glow);
+                return;
+              }
+              final r = page.regionAt(x, y, slop: coloringTapSlop);
               if (r != null) onTap(r);
             },
             child: paint,

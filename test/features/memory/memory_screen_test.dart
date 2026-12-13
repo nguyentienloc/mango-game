@@ -200,12 +200,13 @@ void main() {
     expect(stats.stats.keys, [memoryLevelKey]);
   });
 
-  testWidgets('too many flips: no level up, and one first try less for every two misses', (tester) async {
+  testWidgets('more wrong guesses than pairs: no level up, and one first try less for every two misses', (tester) async {
     final tts = FakeTts();
     final stats = statsAt(1);
     final sessions = MemorySessionStore();
     await pumpGame(tester, tts, stats: stats, sessions: sessions);
-    // 2 misses (4 flips) + 4 = 8 flips > 2 x 2 + 2.
+    // 3 misses > 2 pairs.
+    await missOnce(tester);
     await missOnce(tester);
     await missOnce(tester);
     for (final p in pairs(tester)) {
@@ -219,19 +220,21 @@ void main() {
     expect(stats.stats[memoryLevelKey], isNull);
   });
 
-  testWidgets('one miss is still a level up (8 flips for 3 pairs)', (tester) async {
+  testWidgets('as many misses as pairs is still a level up (3 misses for 3 pairs)', (tester) async {
     final tts = FakeTts();
     final stats = statsAt(2);
     await pumpGame(tester, tts, stats: stats);
     expect(cards(tester), hasLength(6));
+    await missOnce(tester);
+    await missOnce(tester);
     await missOnce(tester);
     for (final p in pairs(tester)) {
       await findPair(tester, p);
     }
     await settle(tester, 40);
     expect(find.byType(RewardScreen), findsOneWidget);
-    // 3 pairs - 1 miss / 2 = 3 first tries.
-    expect(find.text('+8 ❄️'), findsOneWidget);
+    // 3 pairs - 3 misses / 2 = 2 first tries.
+    expect(find.text('+7 ❄️'), findsOneWidget);
     expect(tts.texts, contains(_levelUp));
     expect(stats.stats[memoryLevelKey]!.mastery, 2);
   });

@@ -163,4 +163,36 @@ class ColoringPage {
   }
 
   ColoringRegion? region(String id) => regions.where((r) => r.id == id).firstOrNull;
+
+  /// The share of the picture (0..1) where each region is the topmost one, so a region
+  /// mostly covered by others counts small. Sampled on a grid once per page.
+  Map<String, double> get visibleAreas => _visibleAreas[this] ??= _sampleAreas(100);
+
+  Map<String, double> _sampleAreas(int grid) {
+    final hits = {for (final r in regions) r.id: 0};
+    for (var i = 0; i < grid; i++) {
+      for (var j = 0; j < grid; j++) {
+        final r = regionAt((i + 0.5) / grid, (j + 0.5) / grid);
+        if (r != null) hits[r.id] = hits[r.id]! + 1;
+      }
+    }
+    return {for (final e in hits.entries) e.key: e.value / (grid * grid)};
+  }
+
+  /// Whether a point where [regionId] is the topmost region lies within [radius] of
+  /// ([x], [y]) (all in the unit box).
+  bool isNear(String regionId, double x, double y, double radius) {
+    bool here(double px, double py) => regionAt(px, py)?.id == regionId;
+    if (here(x, y)) return true;
+    for (var ring = 1; ring <= 4; ring++) {
+      final d = radius * ring / 4;
+      for (var k = 0; k < 16; k++) {
+        final a = k * pi / 8;
+        if (here(x + d * cos(a), y + d * sin(a))) return true;
+      }
+    }
+    return false;
+  }
 }
+
+final _visibleAreas = Expando<Map<String, double>>('coloring visible areas');

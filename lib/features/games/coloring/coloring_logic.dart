@@ -5,6 +5,9 @@ import '../../../core/content/coloring.dart';
 import '../../../core/progress/item_stat.dart';
 import 'coloring_palette_ui.dart';
 
+/// ItemStats key whose lastSeen is the last day a finished [pageId] earned a round.
+String coloringPaidKey(String pageId) => 'coloring:paid:$pageId';
+
 /// Free colouring: the picture's fills with step-by-step undo (🗑 is a step too).
 class FillBoard {
   FillBoard([ColoringFills initial = const {}])
@@ -46,9 +49,8 @@ class FillBoard {
     return true;
   }
 
-  /// Regions with a colour other than white (white looks unfilled).
-  int filledCount(ColoringPage page) =>
-      page.regions.where((r) => _fills[r.id] != null && _fills[r.id] != 'white').length;
+  /// Regions given a colour, white included (a white snowman is coloured too).
+  int filledCount(ColoringPage page) => page.regions.where((r) => _fills.containsKey(r.id)).length;
 
   bool isComplete(ColoringPage page) => filledCount(page) == page.regions.length;
 }
@@ -63,12 +65,21 @@ class ColoringRequest {
 
 enum GuidedTap { correct, wrongRegion, wrongColor, ignored }
 
-/// Colouring as Elsa says: [count] requests on one picture, each a different region.
+/// Elsa never asks for a region showing less than this share of the picture (a nose, a
+/// door knob): too small for a small finger.
+const guidedMinArea = 0.015;
+
+/// Colouring as Elsa says: [count] requests on one picture, each a different region big
+/// enough to tap (fewer when the picture has fewer such regions).
 class GuidedRound {
   GuidedRound(this.requests);
 
   factory GuidedRound.build(ColoringPage page, Random random, {int count = 5}) {
-    final regions = [...page.regions]..shuffle(random);
+    final areas = page.visibleAreas;
+    final regions = [
+      for (final r in page.regions)
+        if ((areas[r.id] ?? 0) >= guidedMinArea) r,
+    ]..shuffle(random);
     final requests = <ColoringRequest>[];
     for (final region in regions.take(count)) {
       final options = [
