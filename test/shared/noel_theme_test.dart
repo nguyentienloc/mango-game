@@ -179,8 +179,8 @@ void main() {
 
       final sky = tester.getRect(find.byWidgetPredicate((w) => w is NoelSky && w.scene == NoelScene.home));
       final buttons = find.byType(BigButton);
-      expect(buttons, findsNWidgets(8));
-      for (var i = 0; i < 8; i++) {
+      expect(buttons, findsNWidgets(9));
+      for (var i = 0; i < 9; i++) {
         onScreen(tester, buttons.at(i));
         // Below the sky, on the snow.
         expect(tester.getRect(buttons.at(i)).top, greaterThanOrEqualTo(sky.bottom));

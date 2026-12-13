@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/coloring/coloring_store.dart';
 import '../core/content/models.dart';
 import '../core/net/connectivity_probe.dart';
 import '../core/permissions/notification_permission.dart';
@@ -67,6 +68,12 @@ final appUpdaterProvider = Provider<AppUpdater>((ref) {
 });
 
 final updateCheckProvider = FutureProvider<UpdateCheck>((ref) => ref.watch(appUpdaterProvider).check());
+
+final coloringStoreProvider = Provider<ColoringStore>((ref) => DriftColoringStore(ref.watch(databaseProvider)));
+
+/// The saved pictures by page id (the picker's thumbnails, the castle gallery).
+/// Screens that save call `ref.invalidate(coloredPagesProvider)`.
+final coloredPagesProvider = FutureProvider<Map<String, ColoringFills>>((ref) => ref.watch(coloringStoreProvider).loadAll());
 
 final storyStoreProvider = Provider<StoryStore>((ref) => DriftStoryStore(ref.watch(databaseProvider)));
 

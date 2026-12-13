@@ -80,12 +80,23 @@ class HiddenStories extends Table {
   Set<Column> get primaryKey => {storyId};
 }
 
-@DriftDatabase(tables: [ItemStats, Sessions, Rewards, Profile, UserStories, HiddenStories])
+/// The child's coloured pictures: [fills] is JSON `{regionId: colorId}`. Kept by a progress reset.
+@DataClassName('ColoringPageRow')
+class ColoringPages extends Table {
+  TextColumn get pageId => text()();
+  TextColumn get fills => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {pageId};
+}
+
+@DriftDatabase(tables: [ItemStats, Sessions, Rewards, Profile, UserStories, HiddenStories, ColoringPages])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -101,6 +112,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(hiddenStories);
         await m.addColumn(profile, profile.storySetup);
       }
+      if (from < 5) await m.createTable(coloringPages);
     },
   );
 }

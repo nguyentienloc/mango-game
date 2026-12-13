@@ -19,6 +19,7 @@ import '../../shared/quest_dots.dart';
 import '../../shared/snowflake_counter.dart';
 import '../castle/castle_screen.dart';
 import '../games/balloon/balloon_screen.dart';
+import '../games/coloring/coloring_picker_screen.dart';
 import '../games/compare/compare_screen.dart';
 import '../games/memory/memory_screen.dart';
 import '../games/talk/talk_screen.dart';
@@ -90,6 +91,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _GameEntry('🗣️', 'game_talk', (_) => const TalkScreen()),
       _GameEntry('🇻🇳', 'game_vi', (_) => const VietnameseLettersScreen()),
       _GameEntry('⚖️', 'game_compare', (_) => const CompareScreen()),
+      _GameEntry('🎨', 'game_coloring', (_) => const ColoringPickerScreen()),
       _GameEntry('🃏', 'game_memory', (_) => const MemoryScreen()),
       // Story time: a small sum for the grown-up first; the right answer replaces it with the setup.
       _GameEntry('🌙', 'game_story', (_) => MathGateScreen(onPassed: (_) => const StorySetupScreen())),
@@ -165,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
                     child: LayoutBuilder(
                       builder: (context, c) {
-                        // Rows of 4 + 3; 88 dp buttons when 4 of them fit, 76 dp otherwise.
+                        // Rows of 4; 88 dp buttons when 4 of them fit, 76 dp otherwise.
                         final size = c.maxWidth >= 4 * 88 + 3 * 12 ? 88.0 : 76.0;
                         // Rings alternate red and green across the buttons.
                         Widget row(Iterable<(int, _GameEntry)> items) => Row(
@@ -182,10 +184,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ],
                               ],
                             );
-                        final all = games.indexed;
+                        final all = games.indexed.toList();
                         return Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: [row(all.take(4)), const SizedBox(height: 12), row(all.skip(4))],
+                          children: [
+                            for (var start = 0; start < all.length; start += 4) ...[
+                              if (start > 0) const SizedBox(height: 12),
+                              row(all.skip(start).take(4)),
+                            ],
+                          ],
                         );
                       },
                     ),
