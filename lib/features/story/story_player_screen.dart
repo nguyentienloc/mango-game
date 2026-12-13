@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../core/playback/background_playback.dart';
 import '../../core/screen/screen_awake.dart';
 import '../../core/screen/screen_dimmer.dart';
+import '../../core/screen/screen_orientation.dart';
 import '../../shared/big_button.dart';
 import '../../shared/character_view.dart';
 import 'night_sky.dart';
@@ -29,7 +30,10 @@ import 'story_run.dart';
 ///
 /// Watch mode: the YouTube view, which never takes touches (IgnorePointer and a
 /// transparent shield); the screen stays on, and in the background the video
-/// pauses (back in front it waits for ▶).
+/// pauses (back in front it waits for ▶). The phone may be turned sideways here
+/// (only here: [ScreenOrientation] is set back to portrait only on leaving):
+/// sideways the video fills the screen with just a small 🏠 and ⏸/▶ on top,
+/// which fade out after [overlayShowFor] and come back on a tap anywhere.
 ///
 /// Listen only: the audio player, which plays on with the screen off or the app
 /// in the background (the session clock runs on while it plays or buffers). No
@@ -58,6 +62,9 @@ class StoryPlayerScreen extends ConsumerStatefulWidget {
   /// Listen only: a story stuck loading/buffering in the background this long is paused.
   static const backgroundStallCap = Duration(minutes: 2);
 
+  /// Watch mode sideways: how long 🏠 and ⏸/▶ stay on top of the video after a tap.
+  static const overlayShowFor = Duration(seconds: 3);
+
   @override
   ConsumerState<StoryPlayerScreen> createState() => _StoryPlayerScreenState();
 }
@@ -66,6 +73,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   late StoryPlayerController _player;
   late ScreenAwake _awake;
   late ScreenDimmer _dimmer;
+  late ScreenOrientation _orientation;
   late BackgroundPlayback _background;
   StreamSubscription<StoryPlayerState>? _sub;
   StreamSubscription<Duration>? _positionSub;
@@ -102,6 +110,13 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   /// Title the foreground service (listen only) was last started with; null while it is off.
   String? _serviceTitle;
 
+  /// Watch mode, phone sideways: the video fills the screen.
+  bool _landscape = false;
+
+  /// Sideways: 🏠 and ⏸/▶ are shown on top of the video, until [_overlayTimer] fires.
+  bool _overlayShown = true;
+  Timer? _overlayTimer;
+
   StoryRun get _run => widget.run;
 
   Story get _story => widget.queue[_index];
@@ -113,6 +128,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     super.initState();
     _awake = ref.read(screenAwakeProvider);
     _dimmer = ref.read(screenDimmerProvider);
+    _orientation = ref.read(screenOrientationProvider);
     _background = ref.read(backgroundPlaybackProvider);
     _snowPaused = ref.read(snowfallPausedProvider);
     _snowHidden = ref.read(snowfallHiddenProvider);
@@ -121,6 +137,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       _snowHidden.value = true;
     } else {
       unawaited(_awake.enable());
+      unawaited(_orientation.allow(portraitOrLandscape));
     }
     _attach(_newPlayer());
     _run.addListener(_onTick);
@@ -144,7 +161,36 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final landscape = !_listen && MediaQuery.orientationOf(context) == Orientation.landscape;
+    if (landscape == _landscape) return;
+    _landscape = landscape;
+    // Just turned sideways: the buttons show, then fade.
+    if (landscape) {
+      _restartOverlayTimer();
+    } else {
+      _overlayTimer?.cancel();
+    }
+  }
+
+  /// Shows 🏠 and ⏸/▶ (sideways) for another [StoryPlayerScreen.overlayShowFor].
+  void _showOverlay() {
+    if (!mounted) return;
+    setState(_restartOverlayTimer);
+  }
+
+  void _restartOverlayTimer() {
+    _overlayShown = true;
+    _overlayTimer?.cancel();
+    _overlayTimer = Timer(StoryPlayerScreen.overlayShowFor, () {
+      if (mounted) setState(() => _overlayShown = false);
+    });
+  }
+
+  @override
   void dispose() {
+    _overlayTimer?.cancel();
     _lifecycle.dispose();
     _detach();
     _run.removeListener(_onTick);
@@ -222,7 +268,8 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
     _snowPaused.value = playing;
   }
 
-  /// Gives back the wakelock (watch) or the brightness and the snow (listen). Once.
+  /// Gives back the wakelock and portrait only (watch) or the brightness and
+  /// the snow (listen). Once.
   void _release() {
     if (_released) return;
     _released = true;
@@ -231,6 +278,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
       _snowHidden.value = false;
     } else {
       unawaited(_awake.disable());
+      unawaited(_orientation.allow(portraitOnly));
     }
   }
 
@@ -418,6 +466,7 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_landscape) return _buildLandscape();
     final listen = _listen;
     final playing = _state == StoryPlayerState.playing;
     final d = _duration;
@@ -494,6 +543,74 @@ class _StoryPlayerScreenState extends ConsumerState<StoryPlayerScreen> {
                         Opacity(key: const Key('story-dim-controls'), opacity: _Dim.controlsOpacity, child: controls)
                       else
                         controls,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Watch mode sideways: the video on the whole screen, nothing else but a
+  /// small 🏠 and ⏸/▶ that fade out and come back on a tap.
+  Widget _buildLandscape() {
+    final playing = _state == StoryPlayerState.playing;
+    final busy = _ended || _failing;
+    void togglePlay() {
+      _togglePlay();
+      _showOverlay();
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _home();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: IgnorePointer(child: _player.buildView()),
+              ),
+            ),
+            // Touches on the video only bring the buttons back.
+            GestureDetector(
+              key: const Key('story-touch-shield'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _showOverlay,
+              child: const SizedBox.expand(),
+            ),
+            if (_state == StoryPlayerState.loading) const Center(child: CircularProgressIndicator(color: Colors.white)),
+            IgnorePointer(
+              ignoring: !_overlayShown,
+              child: AnimatedOpacity(
+                key: const Key('story-landscape-overlay'),
+                opacity: _overlayShown ? 1 : 0,
+                duration: const Duration(milliseconds: 300),
+                child: SafeArea(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 16,
+                        top: 16,
+                        child: BigButton(key: const Key('story-home'), emoji: '🏠', size: 56, onTap: _home),
+                      ),
+                      Center(
+                        child: BigButton(
+                          key: const Key('story-playpause'),
+                          emoji: playing ? '⏸️' : '▶️',
+                          size: 72,
+                          enabled: !busy,
+                          onTap: togglePlay,
+                        ),
+                      ),
                     ],
                   ),
                 ),

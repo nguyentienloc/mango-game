@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xoai_castle/core/coloring/coloring_store.dart';
 import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/db/database.dart';
 import 'package:xoai_castle/core/profile/profile_store.dart';
@@ -27,6 +28,14 @@ const _profileV2 =
 /// freshly created v3 database, before the v4 storySetup column existed).
 const _profileV3 =
     'CREATE TABLE "profile" ("id" INTEGER NOT NULL DEFAULT 1, "name_en" TEXT NOT NULL, "name_vi" TEXT NOT NULL, "daily_limit_min" INTEGER NOT NULL, "music_on" INTEGER NOT NULL DEFAULT 1 CHECK ("music_on" IN (0, 1)), "test_mode" INTEGER NOT NULL DEFAULT 0 CHECK ("test_mode" IN (0, 1)), "show_find_letter" INTEGER NOT NULL DEFAULT 0 CHECK ("show_find_letter" IN (0, 1)), "en_speed" REAL NOT NULL DEFAULT 0.85, "vi_speed" REAL NOT NULL DEFAULT 1.0, PRIMARY KEY ("id"))';
+
+/// DDL of the v4 tables that changed or appeared since v3 (captured from sqlite_master of
+/// a freshly created v4 database, before the v5 coloring_pages table existed).
+const _profileV4 =
+    'CREATE TABLE "profile" ("id" INTEGER NOT NULL DEFAULT 1, "name_en" TEXT NOT NULL, "name_vi" TEXT NOT NULL, "daily_limit_min" INTEGER NOT NULL, "music_on" INTEGER NOT NULL DEFAULT 1 CHECK ("music_on" IN (0, 1)), "test_mode" INTEGER NOT NULL DEFAULT 0 CHECK ("test_mode" IN (0, 1)), "show_find_letter" INTEGER NOT NULL DEFAULT 0 CHECK ("show_find_letter" IN (0, 1)), "en_speed" REAL NOT NULL DEFAULT 0.85, "vi_speed" REAL NOT NULL DEFAULT 1.0, "story_setup" TEXT NULL, PRIMARY KEY ("id"))';
+const _userStoriesV4 =
+    'CREATE TABLE "user_stories" ("video_id" TEXT NOT NULL, "title" TEXT NOT NULL, "topic" TEXT NOT NULL, "duration_sec" INTEGER NULL, "added_at" INTEGER NOT NULL, PRIMARY KEY ("video_id"))';
+const _hiddenStoriesV4 = 'CREATE TABLE "hidden_stories" ("story_id" TEXT NOT NULL, PRIMARY KEY ("story_id"))';
 
 void main() {
   test('upgrading from v1 keeps the profile and adds showFindLetter = false', () async {
@@ -242,4 +251,61 @@ void main() {
       expect((await store.lastSetup()).mode, StoryViewMode.watch);
     },
   );
+
+  test('upgrading from v4 keeps every row and adds an empty coloring_pages table', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          for (final ddl in [_itemStatsV1, _sessionsV1, _rewardsV1, _profileV4, _userStoriesV4, _hiddenStoriesV4]) {
+            raw.execute(ddl);
+          }
+          raw.execute("INSERT INTO item_stats (item_key, mastery, correct, wrong) VALUES ('compare:level', 2, 0, 0)");
+          raw.execute(
+            "INSERT INTO sessions (date, game, started_at, duration_sec, correct, total) VALUES ('2026-12-01', 'compare', 1000, 60, 9, 10)",
+          );
+          raw.execute("INSERT INTO rewards (id, snowflakes_total, castle_level, streak_days) VALUES (1, 300, 5, 2)");
+          raw.execute(
+            "INSERT INTO profile (id, name_en, name_vi, daily_limit_min, music_on, test_mode, show_find_letter, en_speed, vi_speed, story_setup) VALUES (1, 'An', 'Xoài', 20, 1, 0, 0, 0.85, 1.0, '{\"mode\":\"watch\"}')",
+          );
+          raw.execute("INSERT INTO user_stories (video_id, title, topic, added_at) VALUES ('abcdefghijk', 'Truyện', 'other', 1000)");
+          raw.execute("INSERT INTO hidden_stories (story_id) VALUES ('yt:x')");
+          raw.execute('PRAGMA user_version = 4');
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    expect((await db.select(db.itemStats).getSingle()).mastery, 2);
+    expect((await db.select(db.sessions).getSingle()).correct, 9);
+    expect((await db.select(db.rewards).getSingle()).snowflakesTotal, 300);
+    final profile = await db.select(db.profile).getSingle();
+    expect([profile.nameVi, profile.storySetup], ['Xoài', '{"mode":"watch"}']);
+    final stories = DriftStoryStore(db);
+    expect((await stories.userStories()).single.videoId, 'abcdefghijk');
+    expect(await stories.hiddenIds(), {'yt:x'});
+
+    final coloring = DriftColoringStore(db);
+    expect(await coloring.loadAll(), isEmpty);
+    await coloring.save('snowman', {'hat': 'red'});
+    expect(await coloring.loadAll(), {
+      'snowman': {'hat': 'red'},
+    });
+  });
+
+  test('upgrading from v1 reaches v5: coloring pages can be saved', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(_profileV1);
+          raw.execute("INSERT INTO profile (id, name_en, name_vi, daily_limit_min) VALUES (1, 'An', 'Xoài', 20)");
+          raw.execute('PRAGMA user_version = 1');
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect((await db.select(db.profile).getSingle()).nameEn, 'An');
+    final coloring = DriftColoringStore(db);
+    await coloring.save('cat', {'tail': 'pink'});
+    expect((await coloring.loadAll())['cat'], {'tail': 'pink'});
+  });
 }

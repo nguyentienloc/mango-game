@@ -468,6 +468,89 @@ void main() {
       expect(errors, contains('packs/tones.json items[4]: phải là object'));
     });
   });
+
+  group('coloring pack', () {
+    Map<String, String> withPages(void Function(List items) edit) {
+      final pack = readJson(validFiles(), 'packs/coloring.json');
+      edit(pack['items'] as List);
+      return withJson(validFiles(), 'packs/coloring.json', pack);
+    }
+
+    List regions(List items, [int page = 0]) => (items[page] as Map)['regions'] as List;
+
+    test('the pack is required', () {
+      final manifest = readJson(validFiles(), 'manifest.json');
+      (manifest['packs'] as Map).remove('coloring');
+      final errors = validateContent(withJson(validFiles(), 'manifest.json', manifest));
+      expect(errors, contains('manifest.json: thiếu gói "coloring"'));
+    });
+
+    test('an empty pack is reported', () {
+      expect(validateContent(withPages((items) => items.clear())), contains('packs/coloring.json: "items" phải là danh sách không rỗng'));
+    });
+
+    test('pages need a unique id, vi and en names and at least 5 regions', () {
+      final errors = validateContent(withPages((items) {
+        items.add({...items[0] as Map});
+        items.add({...items[0] as Map, 'id': 'tree', 'en': ' '});
+        items.add({...items[0] as Map, 'id': 'cat', 'regions': regions(items).take(4).toList()});
+        items.add('nope');
+        (items[0] as Map).remove('vi');
+      }));
+      expect(errors, contains('packs/coloring.json items[0]: thiếu "vi"'));
+      expect(errors, contains('packs/coloring.json items[1]: id "snowman" bị trùng'));
+      expect(errors, contains('packs/coloring.json items[2]: thiếu "en"'));
+      expect(errors, contains('packs/coloring.json items[3]: cần ít nhất 5 vùng'));
+      expect(errors, contains('packs/coloring.json items[4]: phải là object'));
+    });
+
+    test('regions need a unique id, unique names and shapes', () {
+      final errors = validateContent(withPages((items) {
+        final r = regions(items);
+        r.add({...r[0] as Map});
+        r.add({...r[1] as Map, 'id': 'head2'});
+        r.add({'id': 'x', 'vi': 'x', 'en': 'X', 'shapes': []});
+        r.add({'id': 'y', 'vi': 'y', 'shapes': [{'ellipse': [0.5, 0.5, 0.1, 0.1]}]});
+      }));
+      const w = 'packs/coloring.json items[0]';
+      expect(errors, contains('$w regions[6]: id "body" bị trùng'));
+      expect(errors, contains('$w regions[7]: tên "cái đầu" bị trùng'));
+      expect(errors, contains('$w regions[8]: thiếu "shapes"'));
+      expect(errors, contains('$w regions[9]: thiếu "en"'));
+    });
+
+    test('shapes must be a valid poly, ellipse or rect inside the unit box', () {
+      final errors = validateContent(withPages((items) {
+        final r = regions(items);
+        (r[0] as Map)['shapes'] = [
+          {'poly': [[0.1, 0.1], [0.2, 0.2]]},
+          {'poly': [[0.1, 0.1], [1.2, 0.2], [0.3, 0.4]]},
+          {'ellipse': [0.5, 0.5, 0, 0.1]},
+          {'ellipse': [0.95, 0.5, 0.1, 0.1]},
+          {'rect': [0.1, 0.1, 0.5]},
+          {'rect': [0.6, 0.6, 0.5, 0.2]},
+          {'circle': [0.5, 0.5, 0.1]},
+        ];
+      }));
+      const w = 'packs/coloring.json items[0] regions[0] shapes';
+      expect(errors, contains('$w[0]: "poly" cần ít nhất 3 điểm'));
+      expect(errors, contains('$w[1]: tọa độ phải trong khoảng 0–1'));
+      expect(errors, contains('$w[2]: "ellipse" cần [cx, cy, rx, ry] với rx, ry > 0'));
+      expect(errors, contains('$w[3]: hình phải nằm trong khung 0–1'));
+      expect(errors, contains('$w[4]: "rect" cần [x, y, w, h] hoặc [x, y, w, h, r] với w, h > 0'));
+      expect(errors, contains('$w[5]: hình phải nằm trong khung 0–1'));
+      expect(errors, contains('$w[6]: cần "poly", "ellipse" hoặc "rect"'));
+    });
+
+    test('detail lines use the stroke format', () {
+      final errors = validateContent(withPages((items) {
+        (items[0] as Map)['lines'] = [
+          [ {'line': [[0.1, 0.1], [1.5, 0.1]]} ],
+        ];
+      }));
+      expect(errors, contains('packs/coloring.json items[0] lines[0][0]: tọa độ phải trong khoảng 0–1'));
+    });
+  });
 }
 
 const _vocabImages = {

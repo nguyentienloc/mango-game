@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/coloring/coloring_store.dart';
 import '../core/content/models.dart';
 import '../core/net/connectivity_probe.dart';
 import '../core/permissions/notification_permission.dart';
@@ -14,6 +15,7 @@ import '../core/progress/item_stats_store.dart';
 import '../core/progress/progress_resetter.dart';
 import '../core/screen/screen_awake.dart';
 import '../core/screen/screen_dimmer.dart';
+import '../core/screen/screen_orientation.dart';
 import '../core/rewards/reward_store.dart';
 import '../core/session/session_store.dart';
 import '../core/speech/speech_recognizer.dart';
@@ -67,6 +69,12 @@ final appUpdaterProvider = Provider<AppUpdater>((ref) {
 
 final updateCheckProvider = FutureProvider<UpdateCheck>((ref) => ref.watch(appUpdaterProvider).check());
 
+final coloringStoreProvider = Provider<ColoringStore>((ref) => DriftColoringStore(ref.watch(databaseProvider)));
+
+/// The saved pictures by page id (the picker's thumbnails, the castle gallery).
+/// Screens that save call `ref.invalidate(coloredPagesProvider)`.
+final coloredPagesProvider = FutureProvider<Map<String, ColoringFills>>((ref) => ref.watch(coloringStoreProvider).loadAll());
+
 final storyStoreProvider = Provider<StoryStore>((ref) => DriftStoryStore(ref.watch(databaseProvider)));
 
 /// Bundled stories plus the parent's own and which ones are hidden.
@@ -90,6 +98,9 @@ final storyPlayerFactoryProvider = Provider<StoryPlayerFactory>(
 final connectivityProbeProvider = Provider<ConnectivityProbe>((ref) => const DnsConnectivityProbe());
 
 final screenAwakeProvider = Provider<ScreenAwake>((ref) => const WakelockScreenAwake());
+
+/// Lets a story video turn sideways and back to portrait (a fake in widget tests).
+final screenOrientationProvider = Provider<ScreenOrientation>((ref) => const SystemScreenOrientation());
 
 /// Dims the screen while a story is only listened to (a fake in widget tests).
 final screenDimmerProvider = Provider<ScreenDimmer>((ref) => const NoopScreenDimmer());

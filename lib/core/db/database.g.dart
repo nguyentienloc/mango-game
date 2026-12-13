@@ -2420,6 +2420,271 @@ class HiddenStoriesCompanion extends UpdateCompanion<HiddenStoryRow> {
   }
 }
 
+class $ColoringPagesTable extends ColoringPages
+    with TableInfo<$ColoringPagesTable, ColoringPageRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ColoringPagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pageIdMeta = const VerificationMeta('pageId');
+  @override
+  late final GeneratedColumn<String> pageId = GeneratedColumn<String>(
+    'page_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fillsMeta = const VerificationMeta('fills');
+  @override
+  late final GeneratedColumn<String> fills = GeneratedColumn<String>(
+    'fills',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [pageId, fills, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'coloring_pages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ColoringPageRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('page_id')) {
+      context.handle(
+        _pageIdMeta,
+        pageId.isAcceptableOrUnknown(data['page_id']!, _pageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageIdMeta);
+    }
+    if (data.containsKey('fills')) {
+      context.handle(
+        _fillsMeta,
+        fills.isAcceptableOrUnknown(data['fills']!, _fillsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fillsMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pageId};
+  @override
+  ColoringPageRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ColoringPageRow(
+      pageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_id'],
+      )!,
+      fills: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fills'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ColoringPagesTable createAlias(String alias) {
+    return $ColoringPagesTable(attachedDatabase, alias);
+  }
+}
+
+class ColoringPageRow extends DataClass implements Insertable<ColoringPageRow> {
+  final String pageId;
+  final String fills;
+  final DateTime updatedAt;
+  const ColoringPageRow({
+    required this.pageId,
+    required this.fills,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['page_id'] = Variable<String>(pageId);
+    map['fills'] = Variable<String>(fills);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ColoringPagesCompanion toCompanion(bool nullToAbsent) {
+    return ColoringPagesCompanion(
+      pageId: Value(pageId),
+      fills: Value(fills),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ColoringPageRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ColoringPageRow(
+      pageId: serializer.fromJson<String>(json['pageId']),
+      fills: serializer.fromJson<String>(json['fills']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pageId': serializer.toJson<String>(pageId),
+      'fills': serializer.toJson<String>(fills),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ColoringPageRow copyWith({
+    String? pageId,
+    String? fills,
+    DateTime? updatedAt,
+  }) => ColoringPageRow(
+    pageId: pageId ?? this.pageId,
+    fills: fills ?? this.fills,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ColoringPageRow copyWithCompanion(ColoringPagesCompanion data) {
+    return ColoringPageRow(
+      pageId: data.pageId.present ? data.pageId.value : this.pageId,
+      fills: data.fills.present ? data.fills.value : this.fills,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ColoringPageRow(')
+          ..write('pageId: $pageId, ')
+          ..write('fills: $fills, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(pageId, fills, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ColoringPageRow &&
+          other.pageId == this.pageId &&
+          other.fills == this.fills &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ColoringPagesCompanion extends UpdateCompanion<ColoringPageRow> {
+  final Value<String> pageId;
+  final Value<String> fills;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ColoringPagesCompanion({
+    this.pageId = const Value.absent(),
+    this.fills = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ColoringPagesCompanion.insert({
+    required String pageId,
+    required String fills,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : pageId = Value(pageId),
+       fills = Value(fills),
+       updatedAt = Value(updatedAt);
+  static Insertable<ColoringPageRow> custom({
+    Expression<String>? pageId,
+    Expression<String>? fills,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pageId != null) 'page_id': pageId,
+      if (fills != null) 'fills': fills,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ColoringPagesCompanion copyWith({
+    Value<String>? pageId,
+    Value<String>? fills,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ColoringPagesCompanion(
+      pageId: pageId ?? this.pageId,
+      fills: fills ?? this.fills,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pageId.present) {
+      map['page_id'] = Variable<String>(pageId.value);
+    }
+    if (fills.present) {
+      map['fills'] = Variable<String>(fills.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ColoringPagesCompanion(')
+          ..write('pageId: $pageId, ')
+          ..write('fills: $fills, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2429,6 +2694,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProfileTable profile = $ProfileTable(this);
   late final $UserStoriesTable userStories = $UserStoriesTable(this);
   late final $HiddenStoriesTable hiddenStories = $HiddenStoriesTable(this);
+  late final $ColoringPagesTable coloringPages = $ColoringPagesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2440,6 +2706,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     profile,
     userStories,
     hiddenStories,
+    coloringPages,
   ];
 }
 
@@ -3765,6 +4032,177 @@ typedef $$HiddenStoriesTableProcessedTableManager =
       HiddenStoryRow,
       PrefetchHooks Function()
     >;
+typedef $$ColoringPagesTableCreateCompanionBuilder =
+    ColoringPagesCompanion Function({
+      required String pageId,
+      required String fills,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ColoringPagesTableUpdateCompanionBuilder =
+    ColoringPagesCompanion Function({
+      Value<String> pageId,
+      Value<String> fills,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ColoringPagesTableFilterComposer
+    extends Composer<_$AppDatabase, $ColoringPagesTable> {
+  $$ColoringPagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fills => $composableBuilder(
+    column: $table.fills,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ColoringPagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ColoringPagesTable> {
+  $$ColoringPagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get pageId => $composableBuilder(
+    column: $table.pageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fills => $composableBuilder(
+    column: $table.fills,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ColoringPagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ColoringPagesTable> {
+  $$ColoringPagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get pageId =>
+      $composableBuilder(column: $table.pageId, builder: (column) => column);
+
+  GeneratedColumn<String> get fills =>
+      $composableBuilder(column: $table.fills, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ColoringPagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ColoringPagesTable,
+          ColoringPageRow,
+          $$ColoringPagesTableFilterComposer,
+          $$ColoringPagesTableOrderingComposer,
+          $$ColoringPagesTableAnnotationComposer,
+          $$ColoringPagesTableCreateCompanionBuilder,
+          $$ColoringPagesTableUpdateCompanionBuilder,
+          (
+            ColoringPageRow,
+            BaseReferences<_$AppDatabase, $ColoringPagesTable, ColoringPageRow>,
+          ),
+          ColoringPageRow,
+          PrefetchHooks Function()
+        > {
+  $$ColoringPagesTableTableManager(_$AppDatabase db, $ColoringPagesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ColoringPagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ColoringPagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ColoringPagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> pageId = const Value.absent(),
+                Value<String> fills = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ColoringPagesCompanion(
+                pageId: pageId,
+                fills: fills,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String pageId,
+                required String fills,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ColoringPagesCompanion.insert(
+                pageId: pageId,
+                fills: fills,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ColoringPagesTable, ColoringPageRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ColoringPagesTable,
+                    ColoringPageRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ColoringPagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ColoringPagesTable,
+      ColoringPageRow,
+      $$ColoringPagesTableFilterComposer,
+      $$ColoringPagesTableOrderingComposer,
+      $$ColoringPagesTableAnnotationComposer,
+      $$ColoringPagesTableCreateCompanionBuilder,
+      $$ColoringPagesTableUpdateCompanionBuilder,
+      (
+        ColoringPageRow,
+        BaseReferences<_$AppDatabase, $ColoringPagesTable, ColoringPageRow>,
+      ),
+      ColoringPageRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3781,4 +4219,6 @@ class $AppDatabaseManager {
       $$UserStoriesTableTableManager(_db, _db.userStories);
   $$HiddenStoriesTableTableManager get hiddenStories =>
       $$HiddenStoriesTableTableManager(_db, _db.hiddenStories);
+  $$ColoringPagesTableTableManager get coloringPages =>
+      $$ColoringPagesTableTableManager(_db, _db.coloringPages);
 }

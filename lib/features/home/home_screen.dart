@@ -13,32 +13,31 @@ import '../../core/voice/say_capped.dart';
 import '../../core/updater/app_updater.dart';
 import '../../shared/big_button.dart';
 import '../../shared/castle_view.dart';
-import '../../shared/hold_to_open.dart';
 import '../../shared/character_view.dart';
 import '../../shared/noel_background.dart';
 import '../../shared/quest_dots.dart';
 import '../../shared/snowflake_counter.dart';
 import '../castle/castle_screen.dart';
 import '../games/balloon/balloon_screen.dart';
+import '../games/coloring/coloring_picker_screen.dart';
 import '../games/compare/compare_screen.dart';
+import '../games/memory/memory_screen.dart';
 import '../games/talk/talk_screen.dart';
 import '../games/trace/trace_chooser_screen.dart';
 import '../games/vi_letters/vi_letters_screen.dart';
 import '../games/vocab/vocab_screen.dart';
 import '../parent/parent_lock_button.dart';
+import '../story/math_gate_screen.dart';
 import '../story/story_setup_screen.dart';
 
 const _castleWidth = 300.0;
 
 class _GameEntry {
-  const _GameEntry(this.emoji, this.phraseId, this.builder, {this.hold = false});
+  const _GameEntry(this.emoji, this.phraseId, this.builder);
 
   final String emoji;
   final String phraseId;
   final WidgetBuilder builder;
-
-  /// For grown-ups: opens only after a 3 s hold; a tap has Elsa say so.
-  final bool hold;
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -92,7 +91,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _GameEntry('🗣️', 'game_talk', (_) => const TalkScreen()),
       _GameEntry('🇻🇳', 'game_vi', (_) => const VietnameseLettersScreen()),
       _GameEntry('⚖️', 'game_compare', (_) => const CompareScreen()),
-      _GameEntry('🌙', 'game_story', (_) => const StorySetupScreen(), hold: true),
+      _GameEntry('🎨', 'game_coloring', (_) => const ColoringPickerScreen()),
+      _GameEntry('🃏', 'game_memory', (_) => const MemoryScreen()),
+      // Story time: a small sum for the grown-up first; the right answer replaces it with the setup.
+      _GameEntry('🌙', 'game_story', (_) => MathGateScreen(onPassed: (_) => const StorySetupScreen())),
     ];
     // Home is the root: the back gesture must not exit the app by accident.
     return PopScope(
@@ -165,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
                     child: LayoutBuilder(
                       builder: (context, c) {
-                        // Rows of 4 + 3; 88 dp buttons when 4 of them fit, 76 dp otherwise.
+                        // Rows of 4; 88 dp buttons when 4 of them fit, 76 dp otherwise.
                         final size = c.maxWidth >= 4 * 88 + 3 * 12 ? 88.0 : 76.0;
                         // Rings alternate red and green across the buttons.
                         Widget row(Iterable<(int, _GameEntry)> items) => Row(
@@ -173,36 +175,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 for (final (j, (i, g)) in items.indexed) ...[
                                   if (j > 0) const SizedBox(width: 12),
-                                  if (g.hold)
-                                    HoldToOpen(
-                                      key: Key('home-hold-${g.phraseId}'),
-                                      size: size,
-                                      ringColor: NoelColors.gold,
-                                      strokeWidth: 6,
-                                      onHeld: () => _openGame(g),
-                                      onTap: () => ref.read(voiceProvider).say('story_hold_hint'),
-                                      // The hold does the opening; the button itself does nothing on a tap.
-                                      child: BigButton(
-                                        emoji: g.emoji,
-                                        size: size,
-                                        ring: i.isEven ? NoelColors.red : NoelColors.green,
-                                        onTap: () {},
-                                      ),
-                                    )
-                                  else
-                                    BigButton(
-                                      emoji: g.emoji,
-                                      size: size,
-                                      ring: i.isEven ? NoelColors.red : NoelColors.green,
-                                      onTap: () => _openGame(g),
-                                    ),
+                                  BigButton(
+                                    emoji: g.emoji,
+                                    size: size,
+                                    ring: i.isEven ? NoelColors.red : NoelColors.green,
+                                    onTap: () => _openGame(g),
+                                  ),
                                 ],
                               ],
                             );
-                        final all = games.indexed;
+                        final all = games.indexed.toList();
                         return Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: [row(all.take(4)), const SizedBox(height: 12), row(all.skip(4))],
+                          children: [
+                            for (var start = 0; start < all.length; start += 4) ...[
+                              if (start > 0) const SizedBox(height: 12),
+                              row(all.skip(start).take(4)),
+                            ],
+                          ],
                         );
                       },
                     ),

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-const requiredPacks = ['letters_en', 'letters_vi', 'digits', 'tones', 'conversation', 'stories'];
+const requiredPacks = ['letters_en', 'letters_vi', 'digits', 'tones', 'conversation', 'stories', 'coloring'];
 
 /// The five Vietnamese tone marks of packs/tones.json, in teaching order.
 const toneIds = ['sac', 'huyen', 'hoi', 'nga', 'nang'];
@@ -70,12 +70,30 @@ const requiredPhraseIds = {
   'compare_right_eq',
   'compare_try_again',
   'compare_level_up',
+  'game_memory',
+  'memory_prompt',
+  'memory_prompt_words',
+  'memory_word',
+  'memory_match',
+  'memory_level_up',
   'game_story',
   'story_pick',
   'story_error',
   'story_bye',
   'story_offline',
-  'story_hold_hint',
+  'game_coloring',
+  'coloring_pick',
+  'coloring_mode_free',
+  'coloring_mode_guided',
+  'coloring_color',
+  'coloring_ask',
+  'coloring_right',
+  'coloring_wrong_region',
+  'coloring_wrong_color',
+  'coloring_pick_color',
+  'coloring_saved',
+  'game_gallery',
+  'gallery_empty',
 };
 
 /// Phrase groups the app picks from at random.
@@ -142,6 +160,7 @@ List<String> validateContent(Map<String, String> files, {Set<String>? assetPaths
   };
   _checkConversation(docs['packs/conversation.json']!, vocabIds, errors);
   _checkStories(docs['packs/stories.json']!, errors);
+  _checkColoring(docs['packs/coloring.json']!, errors);
   _checkVocab(packs.keys, docs, errors, checkImage);
   _checkPhrases(docs['phrases.json']!, errors);
   final friends = _checkCastle(docs['castle.json']!, errors);
@@ -254,19 +273,20 @@ void _checkTones(Map<String, dynamic> doc, List<String> errors) {
   }
 }
 
-void _checkStrokes(Object? strokes, String where, List<String> errors) {
+/// [field] names the list in messages: `strokes`, or a coloring page's detail `lines`.
+void _checkStrokes(Object? strokes, String where, List<String> errors, {String field = 'strokes'}) {
   if (strokes is! List || strokes.isEmpty) {
-    errors.add('$where: thiếu "strokes"');
+    errors.add('$where: thiếu "$field"');
     return;
   }
   bool inBox(Object? v) => v is num && v >= 0 && v <= 1;
   for (final (si, stroke) in strokes.indexed) {
     if (stroke is! List || stroke.isEmpty) {
-      errors.add('$where strokes[$si]: nét phải là danh sách đoạn không rỗng');
+      errors.add('$where $field[$si]: nét phải là danh sách đoạn không rỗng');
       continue;
     }
     for (final (gi, seg) in stroke.indexed) {
-      final sw = '$where strokes[$si][$gi]';
+      final sw = '$where $field[$si][$gi]';
       if (seg is! Map<String, dynamic>) {
         errors.add('$sw: phải là object');
         continue;
@@ -424,6 +444,112 @@ void _checkStories(Map<String, dynamic> doc, List<String> errors) {
     if (!_storyTopicIds.contains(item['topic'])) errors.add('$where: topic "${item['topic']}" không hợp lệ');
     final duration = item['durationSec'];
     if (duration is! int || duration <= 0) errors.add('$where: "durationSec" phải là số nguyên dương');
+  }
+}
+
+/// Fewest regions a coloring page may have: Elsa asks for 5 different ones per round.
+const minColoringRegions = 5;
+
+/// coloring.json: pictures made of fillable regions, each a list of shapes in the unit box.
+void _checkColoring(Map<String, dynamic> doc, List<String> errors) {
+  const path = 'packs/coloring.json';
+  final items = doc['items'];
+  if (items is! List || items.isEmpty) {
+    errors.add('$path: "items" phải là danh sách không rỗng');
+    return;
+  }
+  final pageIds = <String>{};
+  for (final (i, page) in items.indexed) {
+    final where = '$path items[$i]';
+    if (page is! Map<String, dynamic>) {
+      errors.add('$where: phải là object');
+      continue;
+    }
+    final id = page['id'];
+    if (!_nonEmpty(id)) {
+      errors.add('$where: thiếu "id"');
+    } else if (!pageIds.add(id as String)) {
+      errors.add('$where: id "$id" bị trùng');
+    }
+    for (final field in ['vi', 'en']) {
+      if (!_nonEmpty(page[field])) errors.add('$where: thiếu "$field"');
+    }
+    final regions = page['regions'];
+    if (regions is! List || regions.length < minColoringRegions) {
+      errors.add('$where: cần ít nhất $minColoringRegions vùng');
+    }
+    if (regions is List) {
+      final ids = <String>{};
+      final names = <String>{};
+      for (final (j, region) in regions.indexed) {
+        final rw = '$where regions[$j]';
+        if (region is! Map<String, dynamic>) {
+          errors.add('$rw: phải là object');
+          continue;
+        }
+        final rid = region['id'];
+        if (!_nonEmpty(rid)) {
+          errors.add('$rw: thiếu "id"');
+        } else if (!ids.add(rid as String)) {
+          errors.add('$rw: id "$rid" bị trùng');
+        }
+        for (final field in ['vi', 'en']) {
+          if (!_nonEmpty(region[field])) errors.add('$rw: thiếu "$field"');
+        }
+        // Elsa's request names the region in Vietnamese, so two regions can't share a name.
+        final vi = region['vi'];
+        if (_nonEmpty(vi) && !names.add(vi as String)) errors.add('$rw: tên "$vi" bị trùng');
+        final shapes = region['shapes'];
+        if (shapes is! List || shapes.isEmpty) {
+          errors.add('$rw: thiếu "shapes"');
+          continue;
+        }
+        for (final (k, shape) in shapes.indexed) {
+          _checkShape(shape, '$rw shapes[$k]', errors);
+        }
+      }
+    }
+    // Detail lines are optional.
+    final lines = page['lines'];
+    if (lines != null && !(lines is List && lines.isEmpty)) _checkStrokes(lines, where, errors, field: 'lines');
+  }
+}
+
+void _checkShape(Object? shape, String where, List<String> errors) {
+  bool inBox(Object? v) => v is num && v >= 0 && v <= 1;
+  // Sums like 0.8 + 0.2 may land a hair past 1.
+  bool near(num v) => v >= -1e-9 && v <= 1 + 1e-9;
+  bool nums(Object? v, Set<int> lengths) => v is List && lengths.contains(v.length) && v.every((n) => n is num);
+  const outside = 'hình phải nằm trong khung 0–1';
+  if (shape is! Map<String, dynamic>) {
+    errors.add('$where: phải là object');
+    return;
+  }
+  final poly = shape['poly'];
+  final ellipse = shape['ellipse'];
+  final rect = shape['rect'];
+  if (poly != null) {
+    if (poly is! List || poly.length < 3) {
+      errors.add('$where: "poly" cần ít nhất 3 điểm');
+    } else if (!poly.every((p) => p is List && p.length == 2 && inBox(p[0]) && inBox(p[1]))) {
+      errors.add('$where: tọa độ phải trong khoảng 0–1');
+    }
+  } else if (ellipse != null) {
+    if (!nums(ellipse, {4}) || ((ellipse as List)[2] as num) <= 0 || (ellipse[3] as num) <= 0) {
+      errors.add('$where: "ellipse" cần [cx, cy, rx, ry] với rx, ry > 0');
+    } else {
+      final [cx as num, cy as num, rx as num, ry as num] = ellipse;
+      if (![cx - rx, cx + rx, cy - ry, cy + ry].every(near)) errors.add('$where: $outside');
+    }
+  } else if (rect != null) {
+    if (!nums(rect, {4, 5}) || ((rect as List)[2] as num) <= 0 || (rect[3] as num) <= 0) {
+      errors.add('$where: "rect" cần [x, y, w, h] hoặc [x, y, w, h, r] với w, h > 0');
+    } else {
+      final [x as num, y as num, w as num, h as num, ...] = rect;
+      if (![x, y, x + w, y + h].every(near)) errors.add('$where: $outside');
+    }
+  } else {
+    errors.add('$where: cần "poly", "ellipse" hoặc "rect"');
   }
 }
 

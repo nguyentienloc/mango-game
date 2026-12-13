@@ -7,12 +7,15 @@ import 'package:xoai_castle/core/rewards/reward_state.dart';
 import 'package:xoai_castle/core/updater/app_updater.dart';
 import 'package:xoai_castle/features/castle/castle_screen.dart';
 import 'package:xoai_castle/features/games/balloon/balloon_screen.dart';
+import 'package:xoai_castle/features/games/coloring/coloring_picker_screen.dart';
 import 'package:xoai_castle/features/games/compare/compare_screen.dart';
+import 'package:xoai_castle/features/games/memory/memory_screen.dart';
 import 'package:xoai_castle/features/games/talk/talk_screen.dart';
 import 'package:xoai_castle/features/games/trace/trace_chooser_screen.dart';
 import 'package:xoai_castle/features/games/trace/trace_screen.dart';
 import 'package:xoai_castle/features/games/vocab/vocab_screen.dart';
 import 'package:xoai_castle/features/home/home_screen.dart';
+import 'package:xoai_castle/features/story/math_gate_screen.dart';
 import 'package:xoai_castle/features/story/story_setup_screen.dart';
 import 'package:xoai_castle/shared/big_button.dart';
 import 'package:xoai_castle/shared/castle_view.dart';
@@ -208,70 +211,53 @@ void main() {
     expect(find.byKey(const Key('update-dot')), findsOneWidget);
   });
 
-  group('the moon button opens story time only after a 3 s hold', () {
-    const hint = 'Bấm giữ để mở nha!';
-    final moon = find.byKey(const Key('home-hold-game_story'));
-
-    Future<void> hold(WidgetTester tester, Duration d) async {
-      final gesture = await tester.startGesture(tester.getCenter(moon));
-      await tester.pump(Duration.zero); // the ticker needs a first frame to set its start time
-      await tester.pump(d);
-      await gesture.up();
+  group('the moon button opens story time behind a small sum', () {
+    Future<void> tapMoon(WidgetTester tester) async {
+      await tester.tap(find.text('🌙'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    double ring(WidgetTester tester) => tester
-        .widget<CircularProgressIndicator>(find.descendant(of: moon, matching: find.byType(CircularProgressIndicator)))
-        .value!;
+    int answer(WidgetTester tester) {
+      final text = (tester.widget(find.byKey(const Key('gate-problem'))) as Text).data!;
+      final m = RegExp(r'^(\d) \+ (\d) = \?$').firstMatch(text)!;
+      return int.parse(m[1]!) + int.parse(m[2]!);
+    }
 
-    testWidgets('held 3 s: says "Nghe chuyện" and opens the setup, with no sum to solve', (tester) async {
+    testWidgets('a plain tap says "Nghe chuyện" and opens the single-digit math gate', (tester) async {
       final tts = await pumpHome(tester);
-      final gesture = await tester.startGesture(tester.getCenter(moon));
-      await tester.pump(Duration.zero);
-      await tester.pump(const Duration(milliseconds: 1500));
-      expect(ring(tester), closeTo(0.5, 0.05), reason: 'the ring fills while held');
-      await tester.pump(const Duration(milliseconds: 1600));
-      await gesture.up();
+      expect(find.byKey(const Key('home-hold-game_story')), findsNothing, reason: 'no hold-to-open on the moon any more');
+      await tapMoon(tester);
+      expect(tts.texts, contains('Nghe chuyện'));
+      expect(tts.texts, isNot(contains('Bấm giữ để mở nha!')));
+      expect(find.byType(MathGateScreen), findsOneWidget);
+      expect(answer(tester), lessThanOrEqualTo(9));
+    });
+
+    testWidgets('the right digit replaces the gate with the story setup', (tester) async {
+      await pumpHome(tester);
+      await tapMoon(tester);
+      await tester.tap(find.byKey(Key('gate-key-${answer(tester)}')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tts.texts, contains('Nghe chuyện'));
-      expect(tts.texts, isNot(contains(hint)));
       expect(find.byType(StorySetupScreen), findsOneWidget);
+      expect(find.byType(MathGateScreen, skipOffstage: false), findsNothing, reason: 'the gate was replaced');
     });
 
-    testWidgets('a short tap does not open it; Elsa says to hold', (tester) async {
-      final tts = await pumpHome(tester);
-      await hold(tester, const Duration(milliseconds: 100));
-      expect(find.byType(StorySetupScreen), findsNothing);
-      expect(tts.texts.where((t) => t == hint), hasLength(1));
-      expect(tts.texts, isNot(contains('Nghe chuyện')));
-      expect(ring(tester), 0);
-    });
-
-    testWidgets('let go after 2 s: nothing opens and nothing is said', (tester) async {
-      final tts = await pumpHome(tester);
-      final before = tts.texts.length;
-      await hold(tester, const Duration(seconds: 2));
-      expect(find.byType(StorySetupScreen), findsNothing);
-      expect(tts.texts.length, before);
-      expect(ring(tester), 0, reason: 'the ring empties again');
-    });
-
-    testWidgets('sliding off the button cancels the hold', (tester) async {
-      final tts = await pumpHome(tester);
-      final before = tts.texts.length;
-      final gesture = await tester.startGesture(tester.getCenter(moon));
-      await tester.pump(Duration.zero);
-      await tester.pump(const Duration(seconds: 1));
-      await gesture.moveBy(const Offset(0, -200));
-      await tester.pump(const Duration(seconds: 3));
-      await gesture.up();
+    testWidgets('three wrong digits in a row go back home', (tester) async {
+      await pumpHome(tester);
+      await tapMoon(tester);
+      for (var i = 0; i < 3; i++) {
+        final a = answer(tester);
+        await tester.tap(find.byKey(Key('gate-key-${a == 9 ? 1 : a + 1}')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 650));
+      }
       await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(MathGateScreen), findsNothing);
       expect(find.byType(StorySetupScreen), findsNothing);
-      expect(tts.texts.length, before);
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
   });
 
@@ -287,21 +273,43 @@ void main() {
     expect(tts.texts.indexOf('So sánh'), lessThan(tts.texts.indexWhere((t) => t.startsWith('Bên nào'))));
   });
 
-  testWidgets('the scales button comes right before the moon', (tester) async {
-    await pumpHome(tester);
-    final emojis = [for (final b in tester.widgetList<BigButton>(find.byType(BigButton))) b.emoji];
-    expect(emojis, ['🎁', '🎈', '✏️', '🗣️', '🇻🇳', '⚖️', '🌙']);
+  testWidgets('the cards button says "Lật thẻ" and opens the memory game', (tester) async {
+    final tts = await pumpHome(tester);
+    await tester.tap(find.text('🃏'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tts.texts, contains('Lật thẻ'));
+    expect(find.byType(MemoryScreen), findsOneWidget);
+    // Named before the game's first prompt.
+    expect(tts.texts.indexOf('Lật thẻ'), lessThan(tts.texts.indexOf('Tìm hai thẻ giống nhau nào!')));
   });
 
-  testWidgets('fits a 360x640 phone with all seven game buttons', (tester) async {
+  testWidgets('the scales, palette and cards buttons come right before the moon', (tester) async {
+    await pumpHome(tester);
+    final emojis = [for (final b in tester.widgetList<BigButton>(find.byType(BigButton))) b.emoji];
+    expect(emojis, ['🎁', '🎈', '✏️', '🗣️', '🇻🇳', '⚖️', '🎨', '🃏', '🌙']);
+  });
+
+  testWidgets('the palette says "Tô màu" and opens the coloring picker', (tester) async {
+    final tts = await pumpHome(tester);
+    await tester.tap(find.text('🎨'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tts.texts, contains('Tô màu'));
+    expect(find.byType(ColoringPickerScreen), findsOneWidget);
+  });
+
+  testWidgets('fits a 360x640 phone with all nine game buttons', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pumpHome(tester);
     expect(tester.takeException(), isNull);
     final buttons = find.byType(BigButton);
-    expect(buttons, findsNWidgets(7));
-    for (var i = 0; i < 7; i++) {
+    expect(buttons, findsNWidgets(9));
+    for (var i = 0; i < 9; i++) {
       final r = tester.getRect(buttons.at(i));
       expect(r.left, greaterThanOrEqualTo(0));
       expect(r.right, lessThanOrEqualTo(360));
@@ -311,13 +319,13 @@ void main() {
     expect(lock.bottom, lessThanOrEqualTo(640));
   });
 
-  // Seven buttons: 4 + 3 rows, and the castle + Elsa scale down instead of clipping.
+  // Nine buttons: rows of 4 + 4 + 1, and the castle + Elsa scale down instead of clipping.
   for (final c in [
     (name: '360x640', w: 360.0, h: 640.0, top: 0.0, bottom: 0.0),
     (name: '360x640 with status and navigation bars', w: 360.0, h: 640.0, top: 24.0, bottom: 48.0),
     (name: '393x873', w: 393.0, h: 873.0, top: 0.0, bottom: 0.0),
   ]) {
-    testWidgets('home at ${c.name}: no overflow, 7 hittable buttons in rows of 4+3, Elsa and castle fully visible', (tester) async {
+    testWidgets('home at ${c.name}: no overflow, 9 hittable buttons in rows of 4+4+1, Elsa and castle fully visible', (tester) async {
       tester.view.physicalSize = Size(c.w, c.h);
       tester.view.devicePixelRatio = 1;
       tester.view.padding = FakeViewPadding(top: c.top, bottom: c.bottom);
@@ -327,9 +335,9 @@ void main() {
       expect(tester.takeException(), isNull);
       final screen = Offset.zero & Size(c.w, c.h);
       final buttons = find.byType(BigButton);
-      expect(buttons, findsNWidgets(7));
+      expect(buttons, findsNWidgets(9));
       final rows = <double>{};
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < 9; i++) {
         final r = tester.getRect(buttons.at(i));
         expect(screen.contains(r.topLeft) && screen.contains(r.bottomRight), isTrue, reason: 'button $i $r');
         rows.add(r.top);
@@ -337,8 +345,8 @@ void main() {
         final hits = tester.hitTestOnBinding(r.center).path.map((e) => e.target).whereType<RenderObject>();
         expect(hits.any((t) => t == tester.renderObject(buttons.at(i))), isTrue, reason: 'button $i not hittable');
       }
-      expect(rows.length, 2, reason: 'rows of 4+3');
-      final firstRow = [for (var i = 0; i < 7; i++) tester.getRect(buttons.at(i))].where((r) => r.top == rows.reduce((a, b) => a < b ? a : b));
+      expect(rows.length, 3, reason: 'rows of 4+4+1');
+      final firstRow = [for (var i = 0; i < 9; i++) tester.getRect(buttons.at(i))].where((r) => r.top == rows.reduce((a, b) => a < b ? a : b));
       expect(firstRow.length, 4);
       final elsa = tester.getRect(find.byWidgetPredicate((w) => w is CharacterView && w.id == 'elsa'));
       expect(screen.contains(elsa.topLeft) && screen.contains(elsa.bottomRight), isTrue, reason: 'Elsa $elsa');

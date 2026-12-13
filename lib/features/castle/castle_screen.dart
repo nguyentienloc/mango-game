@@ -10,6 +10,7 @@ import '../../shared/castle_view.dart';
 import '../../shared/character_view.dart';
 import '../../shared/noel_background.dart';
 import '../../shared/snowflake_counter.dart';
+import 'gallery_screen.dart';
 
 class CastleScreen extends ConsumerWidget {
   const CastleScreen({super.key});
@@ -31,18 +32,31 @@ class CastleScreen extends ConsumerWidget {
       body: NoelBackground(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: BigButton(
-                  emoji: '🏠',
-                  size: 64,
-                  onTap: () {
-                    ref.read(voiceProvider).say('go_home');
-                    Navigator.of(context).pop();
-                  },
-                ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  BigButton(
+                    emoji: '🏠',
+                    size: 64,
+                    onTap: () {
+                      ref.read(voiceProvider).say('go_home');
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                  const Spacer(),
+                  // 🖼️ Phòng tranh: the coloured pictures.
+                  BigButton(
+                    key: const Key('castle-gallery'),
+                    emoji: '🖼️',
+                    size: 64,
+                    ring: NoelColors.green,
+                    onTap: () {
+                      ref.read(voiceProvider).say('game_gallery');
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GalleryScreen()));
+                    },
+                  ),
+                ],
               ),
             ),
             Expanded(child: Center(child: CastleView(level: rewards.castleLevel, width: 320))),

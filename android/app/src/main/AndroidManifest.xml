@@ -11,11 +11,12 @@
         android:label="Lâu đài Xoài"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Orientation is decided in Dart: portrait only (main.dart), a story video may turn sideways. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
+            android:screenOrientation="fullUser"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

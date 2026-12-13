@@ -160,4 +160,39 @@ void main() {
     expect(keys(UtteranceKind.fixed), containsAll(['vi|So sánh', 'vi|Bên nào nhiều hơn?', 'vi|Bên nào ít hơn?', 'vi|Thử lại nha!', 'vi|Lên cấp rồi! Giỏi quá!']));
     expect(keys(UtteranceKind.fixed).any((k) => k.contains('{a}') || k.contains('{b}')), isFalse);
   });
+
+  test('memory: every vocabulary word said on its own, the same part as vocab_correct says first', () {
+    final memory = keys(UtteranceKind.memory).toSet();
+    expect(memory, hasLength(content.vocab.length));
+    expect(memory, containsAll(['en|Christmas tree!', 'en|Eye!']));
+    // memory_word is one part, the English word, shared with the vocab game's clips.
+    final vocabParts = {for (final p in planned.where((p) => p.kind == UtteranceKind.vocab)) for (final part in p.utterance.parts) part.key};
+    expect(vocabParts, containsAll(memory));
+    expect(keys(UtteranceKind.fixed), containsAll(['vi|Lật thẻ', 'vi|Tìm hai thẻ giống nhau nào!', 'vi|Tìm hình và chữ giống nhau nào!', 'vi|Giống nhau rồi!']));
+    expect(keys(UtteranceKind.fixed).any((k) => k.contains('{Word}')), isFalse);
+  });
+
+  test('coloring: every crayon, every region in a request and in the praise, every colour in a request', () {
+    final coloring = planned.where((p) => p.kind == UtteranceKind.coloring).toList();
+    final parts = {for (final p in coloring) for (final part in p.utterance.parts) part.key};
+    expect(keys(UtteranceKind.coloring), containsAll([
+      'vi|Màu đỏ || en|Red!',
+      'vi|Màu xanh dương || en|Blue!',
+      'vi|Màu trắng || en|White!',
+      'vi|Tô || vi|cái mũ || vi|màu || vi|đỏ || vi|nào!',
+      'vi|Đúng rồi! || en|Hat!',
+    ]));
+    for (final page in content.coloring) {
+      for (final r in page.regions) {
+        expect(parts, containsAll(['vi|${r.vi}', 'en|${r.en}!']));
+      }
+    }
+    // Every colour Elsa may ask for; white never.
+    for (final c in ['đỏ', 'cam', 'vàng', 'xanh lá', 'xanh dương', 'tím', 'hồng', 'nâu', 'đen']) {
+      expect(parts, contains('vi|$c'));
+    }
+    expect(parts, isNot(contains('vi|trắng')));
+    expect(keys(UtteranceKind.fixed), containsAll(['vi|Tô màu', 'vi|Phòng tranh', 'vi|Xoài chọn tranh muốn tô nào!']));
+    expect(keys(UtteranceKind.fixed).any((k) => k.contains('{color') || k.contains('{region')), isFalse);
+  });
 }
