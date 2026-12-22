@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
 import '../app/theme.dart';
+import '../core/voice/utterances.dart';
 
-/// The child's snowflake total. Tapping it makes Elsa say the number.
+/// The child's snowflake total. Tapping it makes Elsa say the number (up to [maxSpokenCount]).
 class SnowflakeCounter extends ConsumerWidget {
   const SnowflakeCounter({super.key, required this.count});
 
@@ -14,7 +15,15 @@ class SnowflakeCounter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => ref.read(voiceProvider).say('snowflake_count', vars: {'count': '$count'}),
+      onTap: () {
+        final voice = ref.read(voiceProvider);
+        // Bigger totals have no recorded number.
+        if (count > maxSpokenCount) {
+          voice.say('snowflake_many');
+        } else {
+          voice.say('snowflake_count', vars: {'count': '$count'});
+        }
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
