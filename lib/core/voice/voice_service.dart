@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,10 @@ import 'tts_engine.dart';
 import 'utterance.dart';
 
 /// Single entry point for everything the game says out loud.
+///
+/// Elsa has ONE voice: the recorded clips. The device voice (TTS) sounds like
+/// somebody else, so it never stands in for a single missing or failed clip; it
+/// only takes over completely when clips cannot be played at all.
 class VoiceService {
   VoiceService({
     required TtsEngine tts,
@@ -75,10 +80,14 @@ class VoiceService {
   static Duration _clipTimeout(double speed) =>
       const Duration(seconds: 2) + Duration(milliseconds: (4000 / speed).round());
 
-  /// After this many clip failures/timeouts in a row, clips are skipped for the
-  /// rest of the process (TTS only), so a broken player never delays speech again.
+  /// After this many parts in a row whose clip could not be played, clips are given
+  /// up for the rest of the process and the device voice says everything, so a
+  /// broken player never leaves the game silent.
   static const _maxClipFailures = 2;
   int _clipFailures = 0;
+
+  /// Whether everything is said with clips (else: everything with the device voice).
+  bool get _usesClips => _player != null && _clips.length > 0 && _clipFailures < _maxClipFailures;
 
   /// Silence between two parts of one utterance.
   static const _partGap = Duration(milliseconds: 60);
@@ -99,29 +108,38 @@ class VoiceService {
     }
   }
 
-  /// Plays one part: its clip when there is one (and clips are not given up),
-  /// else (or if the clip fails) the device voice. False when [gen] was
-  /// superseded, so the remaining parts must not play.
+  /// Says one part: its clip, or the device voice when clips are not in use at
+  /// all. A missing clip, or one that fails twice, is skipped. False when [gen]
+  /// was superseded, so the remaining parts must not play.
   Future<bool> _playPart(UtterancePart part, int gen) async {
-    final asset = _clips.assetFor(part);
     final speed = speeds.forLang(part.lang);
     final player = _player;
-    if (asset != null && player != null && _clipFailures < _maxClipFailures) {
+    if (!_usesClips || player == null) {
+      await _tts.speak(part.text, lang: part.lang, speed: speed);
+      return gen == _generation;
+    }
+    final asset = _clips.assetFor(part);
+    if (asset == null) {
+      debugPrint('No clip for "${part.key}" — skipped');
+      return gen == _generation;
+    }
+    for (var attempt = 1; ; attempt++) {
       try {
         await player.play(asset, speed: speed).timeout(_clipTimeout(speed));
         _clipFailures = 0;
         return gen == _generation;
       } catch (e) {
-        debugPrint('Clip failed ($asset): $e — using TTS');
+        debugPrint('Clip failed ($asset, attempt $attempt): $e');
         // A clip cut short by stop()/a newer phrase is not a player fault.
         if (gen != _generation) return false;
-        _clipFailures++;
         // A timed-out clip may still be playing; don't talk over it.
         await player.stop().catchError((Object _) {});
         if (gen != _generation) return false;
+        // Waiting out a stuck clip a second time would only double the silence.
+        if (attempt < 2 && e is! TimeoutException) continue;
+        _clipFailures++;
+        return true;
       }
     }
-    await _tts.speak(part.text, lang: part.lang, speed: speed);
-    return gen == _generation;
   }
 }

@@ -15,6 +15,7 @@ App Flutter (Android) học chơi cho bé **Hoài An ("Xoài", tên tiếng Anh 
 - Câu Elsa nói nằm trong `content/phrases.json` (tăng `version` + manifest), gói nội dung JSON trong `content/packs/`, kiểm tra bằng `dart run tool/validate_content.dart`.
 - Câu nói mới cần: `requiredPhraseIds` (nếu bắt buộc), `UtteranceKind` trong `utterances.dart` nếu có biến, test coverage/parity.
 - Clip giọng tạo bằng `dart run tool/gen_voice.dart` (tiếng Việt: VieNeu-TTS "Trúc Ly" ở http://127.0.0.1:7860; tiếng Anh: Kokoro, đọc chậm 0.8). Server VieNeu chỉ chạy trên máy Mac: `cd ~/VieNeu-TTS && uv run vieneu-web` rồi gọi `/load_model`. Nếu server không chạy được → vẫn làm code, báo rõ "còn N câu chưa có giọng" (test giọng sẽ fail vì thiếu clip, chấp nhận tạm).
+- **Elsa chỉ có 1 giọng**: câu thiếu clip thì app im lặng, không đọc bằng giọng máy (nghe thành 2 người). Vì vậy phải tạo đủ clip trước khi phát hành.
 - File được `utterances.dart` import phải là Dart thuần (không `dart:ui`).
 
 ## Cách làm việc

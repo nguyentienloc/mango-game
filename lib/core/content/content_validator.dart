@@ -48,6 +48,7 @@ const requiredPhraseIds = {
   'friend_unlocked',
   'error_home',
   'snowflake_count',
+  'snowflake_many',
   'vi_balloon_prompt',
   'vi_balloon_correct',
   'vi_balloon_wrong_this',

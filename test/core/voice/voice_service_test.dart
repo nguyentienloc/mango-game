@@ -128,7 +128,7 @@ void main() {
       'next': Phrase(id: 'next', lang: 'en', text: 'Next', group: 'h'),
     };
 
-    VoiceService build(FakeTts tts, FakeClipPlayer player, String clipsJson) => VoiceService(
+    VoiceService build(FakeTts tts, ClipPlayer player, String clipsJson) => VoiceService(
       tts: tts,
       phrases: phrases,
       names: const Names(en: 'An', vi: 'Xoài'),
@@ -144,32 +144,28 @@ void main() {
       expect(tts.spoken, isEmpty);
     });
 
-    test('a part with a clip plays it, the other part is spoken by TTS, in order', () async {
+    test('a part without a clip is skipped, never spoken by a second voice', () async {
       final tts = FakeTts();
       final player = FakeClipPlayer();
       await build(tts, player, '{"clips": {"vi|Hai": "hai.ogg"}}').say('two');
-      expect(tts.spoken, [(text: 'One', lang: 'en')]);
       expect(player.played, ['content/audio/hai.ogg']);
-
-      final order = <String>[];
-      final tts2 = _LogTts(order);
-      final player2 = _LogPlayer(order);
-      await build(tts2, player2, '{"clips": {"en|One": "one.ogg"}}').say('two');
-      expect(order, ['clip:content/audio/one.ogg', 'tts:Hai']);
+      expect(tts.spoken, isEmpty);
     });
 
-    test('a failing clip falls back to TTS for that part only', () async {
+    test('a clip that fails once is tried again: no device voice', () async {
       final tts = FakeTts();
-      final player = FakeClipPlayer()..failWith = StateError('decoder');
-      final v = build(tts, player, '{"clips": {"en|One": "one.ogg", "vi|Hai": "hai.ogg"}}');
-      await v.say('two');
-      // The first failure falls back for part 1; the second part still tries its clip.
-      expect(tts.texts, ['One', 'Hai']);
-      expect(player.played, hasLength(2));
-      // Both failures were in a row: the breaker is open, so a later phrase uses TTS only.
-      await v.say('two');
-      expect(player.played, hasLength(2));
-      expect(tts.texts, ['One', 'Hai', 'One', 'Hai']);
+      final player = _FlakyPlayer(failures: 1);
+      await build(tts, player, '{"clips": {"en|One": "one.ogg", "vi|Hai": "hai.ogg"}}').say('two');
+      expect(player.played, ['content/audio/one.ogg', 'content/audio/one.ogg', 'content/audio/hai.ogg']);
+      expect(tts.spoken, isEmpty);
+    });
+
+    test('a clip that keeps failing is skipped, the next one still plays', () async {
+      final tts = FakeTts();
+      final player = _FlakyPlayer(failures: 2);
+      await build(tts, player, '{"clips": {"en|One": "one.ogg", "vi|Hai": "hai.ogg"}}').say('two');
+      expect(player.played.last, 'content/audio/hai.ogg');
+      expect(tts.spoken, isEmpty);
     });
 
     testWidgets('stop during the silence between two parts: the second part never plays', (tester) async {
@@ -191,17 +187,19 @@ void main() {
     testWidgets('a newer phrase during the silence cuts the remaining part', (tester) async {
       final tts = FakeTts();
       final player = _GatedClipPlayer();
-      final v = build(tts, player, '{"clips": {"en|One": "one.ogg", "vi|Hai": "hai.ogg"}}');
+      final v = build(tts, player, '{"clips": {"en|One": "one.ogg", "vi|Hai": "hai.ogg", "en|Next": "next.ogg"}}');
       final first = v.say('two');
       await tester.pump();
       player.release();
       await tester.pump(const Duration(milliseconds: 30));
       final second = v.say('next');
       await tester.pump(const Duration(milliseconds: 300));
+      player.release();
+      await tester.pump();
       await first;
       await second;
-      expect(player.played, ['content/audio/one.ogg']);
-      expect(tts.texts, ['Next']);
+      expect(player.played, ['content/audio/one.ogg', 'content/audio/next.ogg']);
+      expect(tts.spoken, isEmpty);
     });
 
     testWidgets('parts are separated by a 60 ms silence', (tester) async {
@@ -233,31 +231,27 @@ void main() {
       player: player,
     );
 
-    test('after 2 consecutive failures clips are not tried again, TTS speaks', () async {
+    test('a broken clip player: after 2 lost phrases everything is said by the device voice', () async {
       final tts = FakeTts();
       final player = FakeClipPlayer()..failWith = StateError('decoder');
       final v = build(tts, player);
       for (var i = 0; i < 4; i++) {
         await v.say('hello');
       }
-      expect(player.played, hasLength(2));
-      expect(tts.texts, ['Chào Xoài!', 'Chào Xoài!', 'Chào Xoài!', 'Chào Xoài!']);
+      expect(player.played, hasLength(4), reason: 'two phrases, two tries each');
+      expect(tts.texts, ['Chào Xoài!', 'Chào Xoài!']);
     });
 
     test('a successful clip resets the failure count', () async {
       final tts = FakeTts();
       final player = FakeClipPlayer();
       final v = build(tts, player);
-      player.failWith = StateError('x');
-      await v.say('hello');
-      player.failWith = null;
-      await v.say('hello');
-      player.failWith = StateError('x');
-      await v.say('hello');
-      player.failWith = null;
-      await v.say('hello');
-      expect(player.played, hasLength(4));
-      expect(tts.texts, hasLength(2));
+      for (final failure in [StateError('x'), null, StateError('x'), null]) {
+        player.failWith = failure;
+        await v.say('hello');
+      }
+      expect(player.played, hasLength(6));
+      expect(tts.spoken, isEmpty);
     });
 
     testWidgets('the clip timeout scales with speed: a 6.5 s clip at 0.6 is not timed out', (tester) async {
@@ -278,7 +272,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 9));
       await stuck;
-      expect(tts.spoken, hasLength(1));
+      expect(player.played, hasLength(2), reason: 'a stuck clip is not tried again: that would double the wait');
+      expect(tts.spoken, isEmpty);
     });
 
     testWidgets('clips that never finish time out after 6 s and are given up after 2', (tester) async {
@@ -288,14 +283,13 @@ void main() {
       for (var i = 0; i < 2; i++) {
         final done = v.say('hello');
         await tester.pump(const Duration(seconds: 5));
-        expect(tts.spoken, hasLength(i), reason: 'still waiting for the clip at 5 s');
         await tester.pump(const Duration(seconds: 2));
         await done;
-        expect(tts.spoken, hasLength(i + 1), reason: 'timed out at 6 s, TTS spoke');
+        expect(tts.spoken, isEmpty, reason: 'timed out at 6 s: skipped');
       }
       await v.say('hello');
       expect(player.played, hasLength(2));
-      expect(tts.spoken, hasLength(3));
+      expect(tts.spoken, hasLength(1));
     });
   });
 
@@ -322,19 +316,22 @@ void main() {
       expect(tts.spoken, isEmpty);
     });
 
-    test('falls back to TTS when there is no clip', () async {
+    test('with clips in the app, a phrase without one stays silent', () async {
       final tts = FakeTts();
       final player = FakeClipPlayer();
       await withClips(tts, player).say('bye');
       expect(player.played, isEmpty);
-      expect(tts.texts, ['Bye!']);
+      expect(tts.spoken, isEmpty);
     });
 
-    test('falls back to TTS when the clip fails to play', () async {
-      final tts = FakeTts();
-      final player = FakeClipPlayer()..failWith = StateError('decoder');
-      await withClips(tts, player).say('hello');
-      expect(tts.texts, ['Chào Xoài!']);
+    test('an app without any clip, or without a clip player, uses the device voice for everything', () async {
+      for (final (lib, player) in [(ClipLibrary.empty, FakeClipPlayer()), (clips, null)]) {
+        final tts = FakeTts();
+        final v = VoiceService(tts: tts, phrases: phrases, names: const Names(en: 'An', vi: 'Xoài'), clips: lib, player: player);
+        await v.say('hello');
+        await v.say('bye');
+        expect(tts.texts, ['Chào Xoài!', 'Bye!']);
+      }
     });
 
     test('stop stops both the clip player and TTS', () async {
@@ -426,7 +423,7 @@ void main() {
       expect(tts.speeds, [0.6, 1.3]);
     });
 
-    test('a clip that fails falls back to TTS at the same speed', () async {
+    test('once clips are given up, the device voice uses the same speeds', () async {
       final tts = FakeTts();
       final player = FakeClipPlayer()..failWith = StateError('decoder');
       final v = VoiceService(
@@ -437,6 +434,8 @@ void main() {
         player: player,
         speeds: const VoiceSpeeds(en: 0.75, vi: 1.1),
       );
+      await v.say('two'); // both clips lost: clips are given up
+      expect(tts.speeds, isEmpty);
       await v.say('two');
       expect(tts.speeds, [0.75, 1.1]);
     });
@@ -476,12 +475,6 @@ void main() {
       clips: clips,
       player: _LogPlayer(order),
     );
-
-    test('a count above 999 has no number clip: only that part uses device TTS', () async {
-      final order = <String>[];
-      await build(order).say('snowflake_count', vars: {'count': '1234'});
-      expect(order, ['clip:content/audio/a.ogg', 'tts:1234', 'clip:content/audio/z.ogg']);
-    });
 
     test('a count of 999 plays three clips', () async {
       final order = <String>[];
@@ -538,6 +531,18 @@ class _NeverEndingClipPlayer extends FakeClipPlayer {
   Future<void> play(String assetPath, {double speed = 1.0}) {
     played.add(assetPath);
     return Completer<void>().future;
+  }
+}
+
+/// Fails its first [failures] plays, then works.
+class _FlakyPlayer extends FakeClipPlayer {
+  _FlakyPlayer({required this.failures});
+  int failures;
+
+  @override
+  Future<void> play(String assetPath, {double speed = 1.0}) async {
+    played.add(assetPath);
+    if (failures-- > 0) throw StateError('decoder');
   }
 }
 

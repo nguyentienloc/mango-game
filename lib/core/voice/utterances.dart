@@ -20,8 +20,8 @@ const tracePhraseIds = ['trace_prompt'];
 /// Number tracing: the number ({number}, e.g. `23`) said in Vietnamese then English, for 0..[maxTracedNumber].
 const traceNumberPhraseIds = ['trace_num_prompt', 'trace_num_done'];
 const maxTracedNumber = 99;
-/// Spoken for every snowflake total 0..[maxSpokenCount]; bigger totals fall back
-/// to device TTS for the number part only.
+/// Spoken for every snowflake total 0..[maxSpokenCount]; bigger totals are said
+/// without the number (`snowflake_many`).
 const numberPhraseIds = ['snowflake_count'];
 const maxSpokenCount = 999;
 const letterPhraseIds = ['letter_example'];
