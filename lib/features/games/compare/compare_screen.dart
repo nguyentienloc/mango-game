@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/reward_controller.dart';
 import '../../../app/theme.dart';
+import '../../../core/profile/profile_store.dart';
 import '../../../core/progress/item_stat.dart';
 import '../../../core/session/session_store.dart';
 import '../../../core/time.dart';
@@ -15,6 +16,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import '../pick_session.dart';
 import 'compare_cards.dart';
@@ -29,7 +31,7 @@ class CompareScreen extends ConsumerStatefulWidget {
   ConsumerState<CompareScreen> createState() => _CompareScreenState();
 }
 
-class _CompareScreenState extends ConsumerState<CompareScreen> {
+class _CompareScreenState extends ConsumerState<CompareScreen> with PromptHelp {
   PickSession<CompareQuestion>? _session;
   int _level = 1;
   late final DateTime _startedAt;
@@ -86,12 +88,17 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
 
   Future<void> _ask() async {
     setState(() => _busy = false);
-    await _sayPrompt();
+    await askThenHelp(_session!.current.promptId, say: _sayPrompt, help: _sayPromptWithHelp);
   }
 
   Future<void> _sayPrompt() {
     final q = _session!.current;
     return _voice.say(q.promptId, vars: q.promptVars);
+  }
+
+  Future<void> _sayPromptWithHelp() {
+    final q = _session!.current;
+    return _voice.sayWithHelp(q.promptId, vars: q.promptVars);
   }
 
   void _onTap(String option) {
@@ -108,11 +115,16 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
       Future<void>.delayed(const Duration(milliseconds: 400), () {
         if (mounted) setState(() => _shaking = null);
       });
-      await _voice.say('compare_try_again');
+      if (session.showHint && _voice.hasHelp(session.current.promptId)) {
+        await _sayPromptWithHelp();
+      } else {
+        await _voice.say('compare_try_again');
+      }
       return;
     }
     if (result != TapResult.correct) return;
 
+    cancelHelp();
     final q = session.current;
     setState(() {
       _busy = true;
@@ -207,7 +219,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                     GestureDetector(
                       key: const Key('compare-elsa'),
                       onTap: () {
-                        if (!_busy) _sayPrompt();
+                        if (!_busy) _sayPromptWithHelp();
                       },
                       child: const CharacterView(id: 'elsa', size: 120),
                     ),
@@ -337,7 +349,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
                       height: 44,
                       child: _revealed
                           ? Text(
-                              q.sentence,
+                              _voice.englishLevel == EnglishLevel.bilingual ? q.sentence : q.sentenceEn,
                               key: const Key('compare-sentence'),
                               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: NoelColors.onSky),
                             )

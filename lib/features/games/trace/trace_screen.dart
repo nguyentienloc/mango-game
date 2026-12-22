@@ -18,6 +18,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import '../../../shared/example_card.dart';
 import '../letter_game_spec.dart';
@@ -35,7 +36,7 @@ class TraceScreen extends ConsumerStatefulWidget {
   ConsumerState<TraceScreen> createState() => _TraceScreenState();
 }
 
-class _TraceScreenState extends ConsumerState<TraceScreen> {
+class _TraceScreenState extends ConsumerState<TraceScreen> with PromptHelp {
   List<LetterItem>? _letters;
   TraceLetterSession? _session;
   Map<String, ItemStat> _stats = {};
@@ -116,10 +117,16 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
 
   Future<void> _ask() async {
     setState(() => _busy = false);
-    await _sayPrompt();
+    _wrongStrokes = 0;
+    await askThenHelp(_spec.promptId, say: _sayPrompt, help: _sayPromptWithHelp);
   }
 
   Future<void> _sayPrompt() => _voice.say(_spec.promptId, vars: _spec.vars(_letter));
+
+  Future<void> _sayPromptWithHelp() => _voice.sayWithHelp(_spec.promptId, vars: _spec.vars(_letter));
+
+  /// Strokes of the current item drawn wrong so far.
+  int _wrongStrokes = 0;
 
   void _onStrokeDrawn(List<TracePoint> drawn) {
     if (_busy) return;
@@ -131,11 +138,16 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
     final ok = session.submit(drawn);
     setState(() {});
     if (!ok) {
+      if (++_wrongStrokes == 2 && _voice.hasHelp(_spec.promptId)) {
+        await _sayPromptWithHelp();
+        return;
+      }
       final id = _spec.tryAgainId;
       await (id == null ? _voice.sayGroup('try_again') : _voice.say(id));
       return;
     }
     if (!session.isDone) return;
+    cancelHelp();
 
     final letter = _letter;
     setState(() {
@@ -242,7 +254,7 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
               const SizedBox(height: 4),
               GestureDetector(
                 onTap: () {
-                  if (!_busy) _sayPrompt();
+                  if (!_busy) _sayPromptWithHelp();
                 },
                 child: const CharacterView(id: 'elsa', size: 90),
               ),

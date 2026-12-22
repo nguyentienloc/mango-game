@@ -15,6 +15,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import '../letter_game_spec.dart';
 import '../pick_session.dart';
@@ -30,7 +31,7 @@ class BalloonScreen extends ConsumerStatefulWidget {
   ConsumerState<BalloonScreen> createState() => _BalloonScreenState();
 }
 
-class _BalloonScreenState extends ConsumerState<BalloonScreen> {
+class _BalloonScreenState extends ConsumerState<BalloonScreen> with PromptHelp {
   PickSession<BalloonQuestion>? _session;
   Map<String, ItemStat> _stats = {};
   late final DateTime _startedAt;
@@ -101,10 +102,12 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
 
   Future<void> _ask() async {
     setState(() => _busy = false);
-    await _sayPrompt();
+    await askThenHelp(_spec.promptId, say: _sayPrompt, help: _sayPromptWithHelp);
   }
 
   Future<void> _sayPrompt() => _voice.say(_spec.promptId, vars: _spec.vars(_session!.current.item));
+
+  Future<void> _sayPromptWithHelp() => _voice.sayWithHelp(_spec.promptId, vars: _spec.vars(_session!.current.item));
 
   /// The field asks before it pops a balloon. Locks synchronously, so a second touch in
   /// the same frame is refused (and its balloon stays) instead of being popped unseen.
@@ -124,7 +127,9 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       await _voice.say(_spec.wrongThisId, vars: _spec.vars(session.current.item, tapped: _byChar(letter)));
       if (!mounted) return;
       setState(() => _busy = false);
-      unawaited(_guard(() => _voice.say(_spec.wrongFindId, vars: _spec.vars(session.current.item))));
+      final vars = _spec.vars(session.current.item);
+      final find = session.showHint ? _voice.sayWithHelp : _voice.say;
+      unawaited(_guard(() => find(_spec.wrongFindId, vars: vars)));
       return;
     }
     if (result != TapResult.correct) {
@@ -132,6 +137,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
       return;
     }
 
+    cancelHelp();
     final q = session.current;
     setState(() {
       _busy = true;
@@ -210,7 +216,7 @@ class _BalloonScreenState extends ConsumerState<BalloonScreen> {
               ),
               GestureDetector(
                 onTap: () {
-                  if (!_busy) _sayPrompt();
+                  if (!_busy) _sayPromptWithHelp();
                 },
                 child: const CharacterView(id: 'elsa', size: 90),
               ),

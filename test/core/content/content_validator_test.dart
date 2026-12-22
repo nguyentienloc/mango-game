@@ -264,6 +264,23 @@ void main() {
     ]));
   });
 
+  test('the English version and the Vietnamese help of a phrase are validated', () {
+    List<String> check(Map<String, Object> extra) {
+      final phrases = readJson(validFiles(), 'phrases.json');
+      (phrases['items'] as List).add({'id': 'x', 'group': 'g', 'lang': 'vi', 'text': 'Chào!', ...extra});
+      return [
+        for (final e in validateContent(withJson(validFiles(), 'phrases.json', phrases))) e.replaceFirst(RegExp(r'items\[\d+\]'), 'x'),
+      ];
+    }
+
+    expect(check({'en': 'Hello, {name_en}!'}), isEmpty);
+    expect(check({'en': ['Find', '{letter}'], 'help': [{'lang': 'vi', 'text': 'Tìm'}]}), isEmpty);
+    expect(check({'en': <String>[]}), ['phrases.json x: "en" phải là câu hoặc danh sách câu tiếng Anh']);
+    expect(check({'en': 'Hello, Xoài!'}), ['phrases.json x: "en" còn tiếng Việt']);
+    expect(check({'en': ['Hi', '{name_vi}!']}), ['phrases.json x: "en" còn tiếng Việt']);
+    expect(check({'help': 'Tìm'}), ['phrases.json x: "help" phải là danh sách {"lang", "text"}']);
+  });
+
   test('audio index files must exist and no clip may be orphaned', () {
     const index = '{"clips": {"vi|A": "a.ogg", "vi|B": "b.ogg"}}';
     expect(validateAudioIndex(index, {'audio/a.ogg', 'audio/b.ogg'}), isEmpty);

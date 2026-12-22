@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/english_level_controller.dart';
 import '../../app/providers.dart';
 import '../../app/reward_controller.dart';
 import '../../app/voice_speeds_controller.dart';
@@ -43,6 +44,7 @@ class ParentScreen extends ConsumerWidget {
               context,
             ).push(MaterialPageRoute<void>(builder: (_) => const StoriesManageScreen())),
           ),
+          const _EnglishSwitch(),
           const _SpeedSection(),
           const UpdateTile(),
           const Divider(),
@@ -92,6 +94,29 @@ Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
   if (context.mounted) {
     navigator.popUntil((r) => r.isFirst);
     container.read(voiceProvider).say('greet_vi');
+  }
+}
+
+class _EnglishSwitch extends ConsumerWidget {
+  const _EnglishSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final level = ref.watch(englishLevelProvider).value ?? ref.read(voiceProvider).englishLevel;
+    return SwitchListTile(
+      key: const Key('parent-english'),
+      secondary: const Text('🌍', style: TextStyle(fontSize: 24)),
+      title: const Text('Elsa nói tiếng Anh'),
+      subtitle: const Text(
+        'Bé sai 2 lần, im 8 giây hoặc chạm vào Elsa thì mới nghe thêm tiếng Việt. '
+        'Tắt để Elsa nói xen cả hai thứ tiếng. Trò 🇻🇳 luôn nói tiếng Việt.',
+      ),
+      value: level == EnglishLevel.englishWithHelp,
+      onChanged: (on) async {
+        await ref.read(englishLevelProvider.notifier).set(on ? EnglishLevel.englishWithHelp : EnglishLevel.bilingual);
+        if (context.mounted) await ref.read(voiceProvider).say('greet_vi');
+      },
+    );
   }
 }
 

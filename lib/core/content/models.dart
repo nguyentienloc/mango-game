@@ -64,13 +64,40 @@ class PhrasePart {
   final String text;
 }
 
+/// How a phrase is said.
+enum SpeechStyle {
+  /// As written: Vietnamese, English or both.
+  bilingual,
+
+  /// In English only (phrases without an English version stay as written).
+  english,
+
+  /// In English, then what it means in Vietnamese.
+  englishWithHelp,
+}
+
 class Phrase {
-  const Phrase({required this.id, required String lang, required String text, required this.group, this.priority = false})
+  const Phrase({
+    required this.id,
+    required String lang,
+    required String text,
+    required this.group,
+    this.priority = false,
+    this.en,
+    this.help,
+  })
       : _lang = lang,
         _text = text,
         _parts = null;
 
-  const Phrase.multi({required this.id, required List<PhrasePart> parts, required this.group, this.priority = false})
+  const Phrase.multi({
+    required this.id,
+    required List<PhrasePart> parts,
+    required this.group,
+    this.priority = false,
+    this.en,
+    this.help,
+  })
       : _lang = null,
         _text = null,
         _parts = parts;
@@ -79,23 +106,50 @@ class Phrase {
     final id = json['id'] as String;
     final group = json['group'] as String;
     final priority = json['priority'] as bool? ?? false;
-    final parts = json['parts'] as List?;
+    List<PhrasePart>? partList(Object? list) => list == null
+        ? null
+        : [
+            for (final p in list as List) PhrasePart((p as Map<String, dynamic>)['lang'] as String, p['text'] as String),
+          ];
+    final parts = partList(json['parts']);
+    final help = partList(json['help']);
+    final en = switch (json['en']) {
+      null => null,
+      final String text => [PhrasePart('en', text)],
+      final List<dynamic> texts => [for (final t in texts) PhrasePart('en', t as String)],
+      final other => throw FormatException('phrase $id: "en" is $other'),
+    };
     if (parts != null) {
-      return Phrase.multi(id: id, group: group, priority: priority, parts: [
-        for (final p in parts) PhrasePart((p as Map<String, dynamic>)['lang'] as String, p['text'] as String),
-      ]);
+      return Phrase.multi(id: id, group: group, priority: priority, parts: parts, en: en, help: help);
     }
-    return Phrase(id: id, lang: json['lang'] as String, text: json['text'] as String, group: group, priority: priority);
+    return Phrase(id: id, lang: json['lang'] as String, text: json['text'] as String, group: group, priority: priority, en: en, help: help);
   }
 
   final String id;
   final String group;
   final bool priority;
+
+  /// The English version of a phrase that holds Vietnamese. Null: it is always said as written
+  /// (already English, or it teaches Vietnamese).
+  final List<PhrasePart>? en;
+
+  /// What an English phrase means, in Vietnamese. Phrases with an [en] version need none:
+  /// their own text is the explanation.
+  final List<PhrasePart>? help;
   final String? _lang;
   final String? _text;
   final List<PhrasePart>? _parts;
 
   List<PhrasePart> get allParts => _parts ?? [PhrasePart(_lang!, _text!)];
+
+  /// Vietnamese that explains the English version; null when there is nothing to explain.
+  List<PhrasePart>? get helpParts => help ?? (en == null ? null : allParts);
+
+  List<PhrasePart> partsFor(SpeechStyle style) => switch (style) {
+    SpeechStyle.bilingual => allParts,
+    SpeechStyle.english => en ?? allParts,
+    SpeechStyle.englishWithHelp => [...en ?? allParts, ...?helpParts],
+  };
 }
 
 class CastleLevel {
@@ -169,6 +223,7 @@ class ConversationItem {
   const ConversationItem({
     required this.id,
     required this.question,
+    this.questionVi = '',
     required this.model,
     required this.accept,
     this.aliases = const {},
@@ -179,6 +234,7 @@ class ConversationItem {
   factory ConversationItem.fromJson(Map<String, dynamic> json) => ConversationItem(
         id: json['id'] as String,
         question: json['question'] as String,
+        questionVi: json['question_vi'] as String? ?? '',
         model: json['model'] as String,
         accept: [
           for (final group in json['accept'] as List) [for (final w in group as List) w as String],
@@ -193,6 +249,9 @@ class ConversationItem {
 
   final String id;
   final String question;
+
+  /// [question] in Vietnamese, for a child who did not understand it.
+  final String questionVi;
 
   /// What Elsa says for the child to repeat.
   final String model;

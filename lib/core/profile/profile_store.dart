@@ -35,6 +35,24 @@ class VoiceSpeeds {
   String toString() => 'VoiceSpeeds(en: $en, vi: $vi)';
 }
 
+/// Parent setting: how much English Elsa speaks. [value] is what the database stores.
+enum EnglishLevel {
+  /// Vietnamese and English mixed, as each phrase is written.
+  bilingual(1),
+
+  /// English only; the Vietnamese meaning comes when the child is stuck.
+  englishWithHelp(3);
+
+  const EnglishLevel(this.value);
+
+  final int value;
+
+  static const defaultLevel = englishWithHelp;
+
+  static EnglishLevel fromValue(int value) =>
+      values.firstWhere((l) => l.value == value, orElse: () => defaultLevel);
+}
+
 abstract interface class ProfileStore {
   /// Returns the stored names, creating the profile from [defaults] on first run.
   Future<Names> loadNames(ProfileDefaults defaults);
@@ -50,6 +68,9 @@ abstract interface class ProfileStore {
 
   /// Values outside [VoiceSpeeds.min]..[VoiceSpeeds.max] are clamped.
   Future<void> setVoiceSpeeds(VoiceSpeeds speeds);
+
+  Future<EnglishLevel> englishLevel();
+  Future<void> setEnglishLevel(EnglishLevel level);
 }
 
 class DriftProfileStore implements ProfileStore {
@@ -98,5 +119,16 @@ class DriftProfileStore implements ProfileStore {
     await (_db.update(
       _db.profile,
     )..where((t) => t.id.equals(1))).write(ProfileCompanion(enSpeed: Value(s.en), viSpeed: Value(s.vi)));
+  }
+
+  @override
+  Future<EnglishLevel> englishLevel() async {
+    final row = await (_db.select(_db.profile)..where((t) => t.id.equals(1))).getSingleOrNull();
+    return row == null ? EnglishLevel.defaultLevel : EnglishLevel.fromValue(row.englishLevel);
+  }
+
+  @override
+  Future<void> setEnglishLevel(EnglishLevel level) async {
+    await (_db.update(_db.profile)..where((t) => t.id.equals(1))).write(ProfileCompanion(englishLevel: Value(level.value)));
   }
 }

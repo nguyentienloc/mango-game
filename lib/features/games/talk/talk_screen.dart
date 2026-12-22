@@ -17,6 +17,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import 'mic_button.dart';
 import 'talk_logic.dart';
@@ -32,7 +33,7 @@ class TalkScreen extends ConsumerStatefulWidget {
   ConsumerState<TalkScreen> createState() => _TalkScreenState();
 }
 
-class _TalkScreenState extends ConsumerState<TalkScreen> {
+class _TalkScreenState extends ConsumerState<TalkScreen> with PromptHelp {
   /// Safety net: how long after the mic was released we wait for the final
   /// result before treating it as silence (the recogniser has its own, shorter grace).
   static const _resultTimeout = Duration(seconds: 6);
@@ -130,18 +131,27 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
   /// along, and once the child has missed twice or been silent twice.
   bool get _needsModel => _mode == TalkMode.followAlong || _turn.attempts >= 2 || _silent >= 2;
 
-  Future<void> _sayQuestion() async {
-    final names = ref.read(namesProvider);
-    await _voice.say('talk_question', vars: talkQuestionVars(_turn.item, names));
+  Future<void> _sayQuestion({bool help = false}) async {
+    final vars = talkQuestionVars(_turn.item, ref.read(namesProvider));
+    await (help ? _voice.sayWithHelp : _voice.say)('talk_question', vars: vars);
     if (_needsModel && mounted) await _saySayAfter();
   }
 
-  Future<void> _saySayAfter() => _voice.say('talk_say_after', vars: talkModelVars(_turn.item, ref.read(namesProvider)));
+  Future<void> _saySayAfter({bool help = false}) => (help ? _voice.sayWithHelp : _voice.say)(
+    'talk_say_after',
+    vars: talkModelVars(_turn.item, ref.read(namesProvider)),
+  );
 
   Future<void> _ask({bool hint = false}) async {
     setState(() => _busy = true);
-    await _sayQuestion();
-    if (hint && mounted) await _voice.say('talk_hold_hint');
+    await askThenHelp(
+      'talk_question',
+      say: () async {
+        await _sayQuestion();
+        if (hint && mounted) await _voice.say('talk_hold_hint');
+      },
+      help: () async => _reask(),
+    );
     if (mounted) setState(() => _busy = false);
   }
 
@@ -149,7 +159,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
     if (_busy || _listening || _waiting) return;
     _guard(() async {
       setState(() => _busy = true);
-      await _sayQuestion();
+      await _sayQuestion(help: true);
       if (mounted) setState(() => _busy = false);
     });
   }
@@ -225,9 +235,9 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
         return;
       }
       if (_silent == 2) {
-        await _saySayAfter();
+        await _saySayAfter(help: true);
       } else {
-        await _voice.say('talk_hold_hint');
+        await _voice.sayWithHelp('talk_hold_hint');
       }
       if (mounted) setState(() => _busy = false);
       return;
@@ -239,7 +249,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
       return;
     }
     if (feedback.sayAfter) {
-      await _saySayAfter();
+      await _saySayAfter(help: true);
     } else {
       await _voice.say('talk_again');
     }
@@ -257,6 +267,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
   /// The turn is over: remember it, praise a right answer (or a confirmed
   /// follow-along) or comfort after a miss, and go to the next question.
   Future<void> _next(TalkTurn turn, {required bool praise}) async {
+    cancelHelp();
     setState(() => _celebrating = true);
     final outcome = turn.outcome;
     if (outcome != null) {

@@ -63,20 +63,29 @@ const talkPhraseIds = ['talk_question', 'talk_say_after'];
 
 /// Vars the talk screen passes for [item]. The item's own text may hold
 /// `{name_en}`, which a var value would not get filled in, so it is rendered here.
-Map<String, String> talkQuestionVars(ConversationItem item, Names names) => {'question': renderTemplate(item.question, names, const {})};
+Map<String, String> talkQuestionVars(ConversationItem item, Names names) => {
+  'question': renderTemplate(item.question, names, const {}),
+  'question_vi': renderTemplate(item.questionVi, names, const {}),
+};
 Map<String, String> talkModelVars(ConversationItem item, Names names) => {'model': renderTemplate(item.model, names, const {})};
 
-/// Every utterance the app can say, with names and item variables filled in.
+/// Every utterance the app can say, with names and item variables filled in, in each of [styles].
 /// Used by tool/gen_voice.dart to pre-generate audio and by the voice coverage test.
-List<PlannedUtterance> enumerateUtterances(ContentBundle content, Names names) {
+List<PlannedUtterance> enumerateUtterances(
+  ContentBundle content,
+  Names names, {
+  List<SpeechStyle> styles = SpeechStyle.values,
+}) {
   final out = <PlannedUtterance>[];
   final seen = <String>{};
 
   void add(String phraseId, Map<String, String> vars, UtteranceKind kind) {
     final phrase = content.phrases[phraseId];
     if (phrase == null) return;
-    final u = buildUtterance(phrase, names, vars);
-    if (seen.add(u.key)) out.add(PlannedUtterance(u, kind));
+    for (final style in styles) {
+      final u = buildUtterance(phrase, names, vars, style: style);
+      if (seen.add(u.key)) out.add(PlannedUtterance(u, kind));
+    }
   }
 
   for (final id in content.phrases.keys) {

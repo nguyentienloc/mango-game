@@ -54,6 +54,9 @@ class Profile extends Table {
   /// JSON of the last story setup (StorySetup.toJson); null until the parent picks one.
   TextColumn get storySetup => text().nullable()();
 
+  /// EnglishLevel.value: 1 = bilingual, 3 = English with Vietnamese help.
+  IntColumn get englishLevel => integer().withDefault(const Constant(3))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -96,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -113,6 +116,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(profile, profile.storySetup);
       }
       if (from < 5) await m.createTable(coloringPages);
+      if (from < 6) await m.addColumn(profile, profile.englishLevel);
     },
   );
 }

@@ -1407,6 +1407,18 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _englishLevelMeta = const VerificationMeta(
+    'englishLevel',
+  );
+  @override
+  late final GeneratedColumn<int> englishLevel = GeneratedColumn<int>(
+    'english_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(3),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1419,6 +1431,7 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileRow> {
     enSpeed,
     viSpeed,
     storySetup,
+    englishLevel,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1501,6 +1514,15 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileRow> {
         storySetup.isAcceptableOrUnknown(data['story_setup']!, _storySetupMeta),
       );
     }
+    if (data.containsKey('english_level')) {
+      context.handle(
+        _englishLevelMeta,
+        englishLevel.isAcceptableOrUnknown(
+          data['english_level']!,
+          _englishLevelMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1550,6 +1572,10 @@ class $ProfileTable extends Profile with TableInfo<$ProfileTable, ProfileRow> {
         DriftSqlType.string,
         data['${effectivePrefix}story_setup'],
       ),
+      englishLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}english_level'],
+      )!,
     );
   }
 
@@ -1572,6 +1598,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
 
   /// JSON of the last story setup (StorySetup.toJson); null until the parent picks one.
   final String? storySetup;
+
+  /// EnglishLevel.value: 1 = bilingual, 3 = English with Vietnamese help.
+  final int englishLevel;
   const ProfileRow({
     required this.id,
     required this.nameEn,
@@ -1583,6 +1612,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     required this.enSpeed,
     required this.viSpeed,
     this.storySetup,
+    required this.englishLevel,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1599,6 +1629,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     if (!nullToAbsent || storySetup != null) {
       map['story_setup'] = Variable<String>(storySetup);
     }
+    map['english_level'] = Variable<int>(englishLevel);
     return map;
   }
 
@@ -1616,6 +1647,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       storySetup: storySetup == null && nullToAbsent
           ? const Value.absent()
           : Value(storySetup),
+      englishLevel: Value(englishLevel),
     );
   }
 
@@ -1635,6 +1667,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       enSpeed: serializer.fromJson<double>(json['enSpeed']),
       viSpeed: serializer.fromJson<double>(json['viSpeed']),
       storySetup: serializer.fromJson<String?>(json['storySetup']),
+      englishLevel: serializer.fromJson<int>(json['englishLevel']),
     );
   }
   @override
@@ -1651,6 +1684,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       'enSpeed': serializer.toJson<double>(enSpeed),
       'viSpeed': serializer.toJson<double>(viSpeed),
       'storySetup': serializer.toJson<String?>(storySetup),
+      'englishLevel': serializer.toJson<int>(englishLevel),
     };
   }
 
@@ -1665,6 +1699,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     double? enSpeed,
     double? viSpeed,
     Value<String?> storySetup = const Value.absent(),
+    int? englishLevel,
   }) => ProfileRow(
     id: id ?? this.id,
     nameEn: nameEn ?? this.nameEn,
@@ -1676,6 +1711,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     enSpeed: enSpeed ?? this.enSpeed,
     viSpeed: viSpeed ?? this.viSpeed,
     storySetup: storySetup.present ? storySetup.value : this.storySetup,
+    englishLevel: englishLevel ?? this.englishLevel,
   );
   ProfileRow copyWithCompanion(ProfileCompanion data) {
     return ProfileRow(
@@ -1695,6 +1731,9 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
       storySetup: data.storySetup.present
           ? data.storySetup.value
           : this.storySetup,
+      englishLevel: data.englishLevel.present
+          ? data.englishLevel.value
+          : this.englishLevel,
     );
   }
 
@@ -1710,7 +1749,8 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           ..write('showFindLetter: $showFindLetter, ')
           ..write('enSpeed: $enSpeed, ')
           ..write('viSpeed: $viSpeed, ')
-          ..write('storySetup: $storySetup')
+          ..write('storySetup: $storySetup, ')
+          ..write('englishLevel: $englishLevel')
           ..write(')'))
         .toString();
   }
@@ -1727,6 +1767,7 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
     enSpeed,
     viSpeed,
     storySetup,
+    englishLevel,
   );
   @override
   bool operator ==(Object other) =>
@@ -1741,7 +1782,8 @@ class ProfileRow extends DataClass implements Insertable<ProfileRow> {
           other.showFindLetter == this.showFindLetter &&
           other.enSpeed == this.enSpeed &&
           other.viSpeed == this.viSpeed &&
-          other.storySetup == this.storySetup);
+          other.storySetup == this.storySetup &&
+          other.englishLevel == this.englishLevel);
 }
 
 class ProfileCompanion extends UpdateCompanion<ProfileRow> {
@@ -1755,6 +1797,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
   final Value<double> enSpeed;
   final Value<double> viSpeed;
   final Value<String?> storySetup;
+  final Value<int> englishLevel;
   const ProfileCompanion({
     this.id = const Value.absent(),
     this.nameEn = const Value.absent(),
@@ -1766,6 +1809,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
     this.enSpeed = const Value.absent(),
     this.viSpeed = const Value.absent(),
     this.storySetup = const Value.absent(),
+    this.englishLevel = const Value.absent(),
   });
   ProfileCompanion.insert({
     this.id = const Value.absent(),
@@ -1778,6 +1822,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
     this.enSpeed = const Value.absent(),
     this.viSpeed = const Value.absent(),
     this.storySetup = const Value.absent(),
+    this.englishLevel = const Value.absent(),
   }) : nameEn = Value(nameEn),
        nameVi = Value(nameVi),
        dailyLimitMin = Value(dailyLimitMin);
@@ -1792,6 +1837,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
     Expression<double>? enSpeed,
     Expression<double>? viSpeed,
     Expression<String>? storySetup,
+    Expression<int>? englishLevel,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1804,6 +1850,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
       if (enSpeed != null) 'en_speed': enSpeed,
       if (viSpeed != null) 'vi_speed': viSpeed,
       if (storySetup != null) 'story_setup': storySetup,
+      if (englishLevel != null) 'english_level': englishLevel,
     });
   }
 
@@ -1818,6 +1865,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
     Value<double>? enSpeed,
     Value<double>? viSpeed,
     Value<String?>? storySetup,
+    Value<int>? englishLevel,
   }) {
     return ProfileCompanion(
       id: id ?? this.id,
@@ -1830,6 +1878,7 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
       enSpeed: enSpeed ?? this.enSpeed,
       viSpeed: viSpeed ?? this.viSpeed,
       storySetup: storySetup ?? this.storySetup,
+      englishLevel: englishLevel ?? this.englishLevel,
     );
   }
 
@@ -1866,6 +1915,9 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
     if (storySetup.present) {
       map['story_setup'] = Variable<String>(storySetup.value);
     }
+    if (englishLevel.present) {
+      map['english_level'] = Variable<int>(englishLevel.value);
+    }
     return map;
   }
 
@@ -1881,7 +1933,8 @@ class ProfileCompanion extends UpdateCompanion<ProfileRow> {
           ..write('showFindLetter: $showFindLetter, ')
           ..write('enSpeed: $enSpeed, ')
           ..write('viSpeed: $viSpeed, ')
-          ..write('storySetup: $storySetup')
+          ..write('storySetup: $storySetup, ')
+          ..write('englishLevel: $englishLevel')
           ..write(')'))
         .toString();
   }
@@ -3411,6 +3464,7 @@ typedef $$ProfileTableCreateCompanionBuilder = ProfileCompanion Function({
   Value<double> enSpeed,
   Value<double> viSpeed,
   Value<String?> storySetup,
+  Value<int> englishLevel,
 });
 typedef $$ProfileTableUpdateCompanionBuilder = ProfileCompanion Function({
   Value<int> id,
@@ -3423,6 +3477,7 @@ typedef $$ProfileTableUpdateCompanionBuilder = ProfileCompanion Function({
   Value<double> enSpeed,
   Value<double> viSpeed,
   Value<String?> storySetup,
+  Value<int> englishLevel,
 });
 
 class $$ProfileTableFilterComposer
@@ -3481,6 +3536,11 @@ class $$ProfileTableFilterComposer
 
   ColumnFilters<String> get storySetup => $composableBuilder(
     column: $table.storySetup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get englishLevel => $composableBuilder(
+    column: $table.englishLevel,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3543,6 +3603,11 @@ class $$ProfileTableOrderingComposer
     column: $table.storySetup,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get englishLevel => $composableBuilder(
+    column: $table.englishLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfileTableAnnotationComposer
@@ -3589,6 +3654,11 @@ class $$ProfileTableAnnotationComposer
     column: $table.storySetup,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get englishLevel => $composableBuilder(
+    column: $table.englishLevel,
+    builder: (column) => column,
+  );
 }
 
 class $$ProfileTableTableManager
@@ -3632,6 +3702,7 @@ class $$ProfileTableTableManager
                 Value<double> enSpeed = const Value.absent(),
                 Value<double> viSpeed = const Value.absent(),
                 Value<String?> storySetup = const Value.absent(),
+                Value<int> englishLevel = const Value.absent(),
               }) => ProfileCompanion(
                 id: id,
                 nameEn: nameEn,
@@ -3643,6 +3714,7 @@ class $$ProfileTableTableManager
                 enSpeed: enSpeed,
                 viSpeed: viSpeed,
                 storySetup: storySetup,
+                englishLevel: englishLevel,
               ),
           createCompanionCallback:
               ({
@@ -3656,6 +3728,7 @@ class $$ProfileTableTableManager
                 Value<double> enSpeed = const Value.absent(),
                 Value<double> viSpeed = const Value.absent(),
                 Value<String?> storySetup = const Value.absent(),
+                Value<int> englishLevel = const Value.absent(),
               }) => ProfileCompanion.insert(
                 id: id,
                 nameEn: nameEn,
@@ -3667,6 +3740,7 @@ class $$ProfileTableTableManager
                 enSpeed: enSpeed,
                 viSpeed: viSpeed,
                 storySetup: storySetup,
+                englishLevel: englishLevel,
               ),
           withReferenceMapper: (p0) => p0
               .map(

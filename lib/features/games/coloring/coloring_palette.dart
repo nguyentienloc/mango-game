@@ -36,8 +36,13 @@ ColoringColor? coloringColor(String id) => coloringPalette.where((c) => c.id == 
 /// Vars of `coloring_color`: "Màu đỏ" – "Red!".
 Map<String, String> coloringColorVars(ColoringColor c) => {'color_vi': c.vi, 'color_en': c.en};
 
-/// Vars of `coloring_ask`: "Tô" · "cái mũ" · "màu" · "đỏ" · "nào!".
-Map<String, String> coloringAskVars(ColoringRegion r, ColoringColor c) => {'region_vi': r.vi, 'color_vi': c.vi};
+/// Vars of `coloring_ask`: "Tô" · "cái mũ" · "màu" · "đỏ" · "nào!", or "Color the hat" · "Red!".
+Map<String, String> coloringAskVars(ColoringRegion r, ColoringColor c) => {
+  'region_vi': r.vi,
+  'color_vi': c.vi,
+  'region_en': r.en.toLowerCase(),
+  'color_en': c.en,
+};
 
 /// Vars of `coloring_right`: "Đúng rồi!" · "Hat!".
 Map<String, String> coloringRightVars(ColoringRegion r) => {'region_en': r.en};

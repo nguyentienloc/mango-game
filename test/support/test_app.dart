@@ -52,6 +52,8 @@ Widget testApp({
   BackgroundPlayback? backgroundPlayback,
   ScreenOrientation? screenOrientation,
   ColoringStore? coloring,
+  // Bilingual unless a test asks: most tests check the lines as written in phrases.json.
+  EnglishLevel englishLevel = EnglishLevel.bilingual,
   // Endless animations (sky twinkle, falling snow) are off so pumpAndSettle settles.
   bool animations = false,
 }) {
@@ -65,6 +67,7 @@ Widget testApp({
         phrases: content.phrases,
         names: names,
         random: Random(voiceSeed),
+        englishLevel: englishLevel,
       )),
       itemStatsStoreProvider.overrideWithValue(itemStats ?? MemoryItemStatsStore()),
       sessionStoreProvider.overrideWithValue(sessions ?? MemorySessionStore()),

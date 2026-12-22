@@ -308,4 +308,25 @@ void main() {
     await coloring.save('cat', {'tail': 'pink'});
     expect((await coloring.loadAll())['cat'], {'tail': 'pink'});
   });
+
+  test('upgrading from v5 keeps the profile and starts with English and Vietnamese help', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(_profileV4); // The profile table did not change in v5.
+          raw.execute(
+            "INSERT INTO profile (id, name_en, name_vi, daily_limit_min, en_speed) VALUES (1, 'An', 'Xoài', 20, 0.7)",
+          );
+          raw.execute('PRAGMA user_version = 5');
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    final store = DriftProfileStore(db);
+    expect(await store.englishLevel(), EnglishLevel.englishWithHelp);
+    expect((await store.voiceSpeeds()).en, 0.7);
+    await store.setEnglishLevel(EnglishLevel.bilingual);
+    expect(await store.englishLevel(), EnglishLevel.bilingual);
+  });
 }

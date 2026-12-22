@@ -13,7 +13,7 @@ void main() {
 
   setUpAll(() async {
     content = await ContentRepository(FileContentSource('content')).load();
-    planned = enumerateUtterances(content, const Names(en: 'An', vi: 'Xoài'));
+    planned = enumerateUtterances(content, const Names(en: 'An', vi: 'Xoài'), styles: const [SpeechStyle.bilingual]);
   });
 
   Iterable<String> keys(UtteranceKind kind) => planned.where((p) => p.kind == kind).map((p) => p.utterance.key);
