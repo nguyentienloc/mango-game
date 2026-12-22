@@ -1,10 +1,11 @@
 {
   "id": "conversation",
-  "version": 4,
+  "version": 5,
   "items": [
     {
       "id": "name",
       "question": "What's your name?",
+      "question_vi": "Con tên là gì?",
       "model": "My name is {name_en}.",
       "accept": [["name", "an"], ["an"], ["xoai"], ["im", "an"], ["name", "and"]],
       "aliases": { "an": ["ann", "anne", "ang"], "xoai": ["swine", "soy", "sway", "xoài"] }
@@ -12,6 +13,7 @@
     {
       "id": "age",
       "question": "How old are you?",
+      "question_vi": "Con mấy tuổi rồi?",
       "model": "I am five.",
       "accept": [["five"], ["four"], ["5"], ["4"]],
       "aliases": { "five": ["5"], "four": ["fourth", "4"] }
@@ -19,6 +21,7 @@
     {
       "id": "merry_christmas",
       "question": "Merry Christmas, {name_en}!",
+      "question_vi": "Chúc {name_vi} Giáng sinh vui vẻ!",
       "model": "Merry Christmas!",
       "accept": [["christmas"], ["merry"]],
       "aliases": { "christmas": ["xmas"], "merry": ["mary"] }
@@ -26,6 +29,7 @@
     {
       "id": "who_brings_gifts",
       "question": "Who brings presents at Christmas?",
+      "question_vi": "Ai mang quà đến vào Giáng sinh?",
       "model": "Santa!",
       "accept": [["santa"], ["father", "christmas"]],
       "aliases": { "santa": ["santas"] }
@@ -33,6 +37,7 @@
     {
       "id": "christmas_wish",
       "question": "What do you want for Christmas?",
+      "question_vi": "Con muốn quà gì vào Giáng sinh?",
       "model": "I want a teddy bear.",
       "accept": [
         ["teddy"], ["bear"], ["ball"], ["kite"], ["yoyo"], ["robot"], ["balloon"], ["puzzle"], ["drum"],
@@ -48,6 +53,7 @@
     {
       "id": "like_snow",
       "question": "Do you like snow?",
+      "question_vi": "Con có thích tuyết không?",
       "model": "Yes, I do!",
       "accept": [["yes"], ["yeah"], ["no"], ["i", "do"]],
       "aliases": { "yes": ["yesh", "yep"] }
@@ -55,12 +61,14 @@
     {
       "id": "snowman_color",
       "question": "What color is the snowman?",
+      "question_vi": "Người tuyết màu gì?",
       "model": "White!",
       "accept": [["white"]]
     },
     {
       "id": "what_tree",
       "question": "What's this?",
+      "question_vi": "Đây là cái gì?",
       "model": "It's a Christmas tree.",
       "image": "christmas_tree",
       "accept": [["christmas"], ["tree"]],
@@ -69,6 +77,7 @@
     {
       "id": "what_gift",
       "question": "What's this?",
+      "question_vi": "Đây là cái gì?",
       "model": "It's a present.",
       "image": "gift",
       "accept": [["present"], ["gift"], ["box"]],
@@ -77,6 +86,7 @@
     {
       "id": "how_many_stars",
       "question": "How many stars?",
+      "question_vi": "Có mấy ngôi sao?",
       "model": "Three!",
       "emojiRow": "⭐⭐⭐",
       "accept": [["three"], ["3"]],
@@ -85,18 +95,21 @@
     {
       "id": "good_morning",
       "question": "Good morning, {name_en}!",
+      "question_vi": "Chào buổi sáng, {name_vi}!",
       "model": "Good morning!",
       "accept": [["morning"]]
     },
     {
       "id": "good_night",
       "question": "Good night, {name_en}!",
+      "question_vi": "Chúc {name_vi} ngủ ngon!",
       "model": "Good night!",
       "accept": [["night"], ["goodnight"]]
     },
     {
       "id": "cold_today",
       "question": "Is it cold today?",
+      "question_vi": "Hôm nay trời có lạnh không?",
       "model": "Yes, it is cold.",
       "accept": [["yes"], ["yeah"], ["no"], ["it is cold"]],
       "aliases": { "yes": ["yesh", "yep"], "it is cold": ["its cold"] }
@@ -104,6 +117,7 @@
     {
       "id": "sing_song",
       "question": "Can you sing a song?",
+      "question_vi": "Con hát được một bài không?",
       "model": "Yes, I can!",
       "accept": [["yes"], ["yeah"], ["no"], ["i", "can"]],
       "aliases": { "yes": ["yesh", "yep"] }
@@ -111,6 +125,7 @@
     {
       "id": "thank_you",
       "question": "What do you say when you get a gift?",
+      "question_vi": "Khi được tặng quà thì con nói gì?",
       "model": "Thank you!",
       "accept": [["thank"], ["thanks"]],
       "aliases": { "thank": ["tank", "thanks", "thankyou"] }
@@ -118,6 +133,7 @@
     {
       "id": "where_live",
       "question": "Where do you live?",
+      "question_vi": "Con sống ở đâu?",
       "model": "I live in Vietnam.",
       "accept": [["vietnam"], ["hanoi"]],
       "aliases": { "vietnam": ["viet nam", "việt nam"], "hanoi": ["ha noi", "hà nội"] }
@@ -125,6 +141,7 @@
     {
       "id": "love_mommy",
       "question": "Do you love your mommy?",
+      "question_vi": "Con có yêu mẹ không?",
       "model": "Yes, I love Mommy!",
       "accept": [["yes"], ["yeah"], ["i", "love"]],
       "aliases": { "yes": ["yesh", "yep"] }
@@ -132,6 +149,7 @@
     {
       "id": "favorite_animal",
       "question": "What's your favorite animal?",
+      "question_vi": "Con thích con vật nào nhất?",
       "model": "I like cats.",
       "accept": [
         ["cat"], ["dog"], ["lion"], ["rabbit"], ["bear"], ["fish"], ["bird"], ["duck"], ["cow"], ["pig"],

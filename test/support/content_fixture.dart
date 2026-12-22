@@ -46,6 +46,7 @@ Map<String, String> validFiles() => {
           {
             'id': 'age',
             'question': 'How old are you?',
+            'question_vi': 'Con mấy tuổi rồi?',
             'model': 'I am five.',
             'accept': [['five'], ['4']],
             'aliases': {'five': ['fine']},
@@ -53,6 +54,7 @@ Map<String, String> validFiles() => {
           {
             'id': 'hello',
             'question': 'Hello, {name_en}!',
+            'question_vi': 'Chào {name_vi}!',
             'model': 'Hello, Elsa!',
             'accept': [['hello']],
           },

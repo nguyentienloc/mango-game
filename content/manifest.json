@@ -5,7 +5,7 @@
     "letters_vi": 2,
     "digits": 1,
     "tones": 1,
-    "conversation": 4,
+    "conversation": 5,
     "stories": 2,
     "coloring": 1,
     "vocab_christmas": 2,
@@ -16,7 +16,7 @@
     "vocab_nature": 1
   },
   "files": {
-    "phrases": 19,
+    "phrases": 20,
     "castle": 1,
     "characters": 2,
     "profile_defaults": 1

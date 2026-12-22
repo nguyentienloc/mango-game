@@ -24,6 +24,7 @@ class VoiceService {
     ClipLibrary clips = ClipLibrary.empty,
     ClipPlayer? player,
     this.speeds = const VoiceSpeeds(),
+    this.englishLevel = EnglishLevel.bilingual,
     Random? random,
   }) : _tts = tts,
        _clips = clips,
@@ -43,25 +44,39 @@ class VoiceService {
   /// Speech speed per language; can be changed at any time, applies from the next part.
   VoiceSpeeds speeds;
 
+  /// How much English Elsa speaks; can be changed at any time, applies from the next phrase.
+  EnglishLevel englishLevel;
+
+  SpeechStyle _style({bool help = false}) => switch (englishLevel) {
+    EnglishLevel.bilingual => SpeechStyle.bilingual,
+    EnglishLevel.englishWithHelp => help ? SpeechStyle.englishWithHelp : SpeechStyle.english,
+  };
+
+  /// Whether [phraseId] is now said in English only, with a Vietnamese meaning kept back
+  /// for a child who needs it (see [sayWithHelp]).
+  bool hasHelp(String phraseId) =>
+      englishLevel == EnglishLevel.englishWithHelp && _phrases[phraseId]?.helpParts != null;
+
   String render(String template, [Map<String, String> vars = const {}]) => renderTemplate(template, _names, vars);
 
-  Future<void> say(String phraseId, {Map<String, String> vars = const {}}) {
-    final phrase = _phrases[phraseId];
-    if (phrase == null) throw ArgumentError.value(phraseId, 'phraseId', 'Không có câu này');
-    return _speak(phrase, vars);
-  }
+  Future<void> say(String phraseId, {Map<String, String> vars = const {}}) => _play(utterance(phraseId, vars: vars));
+
+  /// Like [say], but English is followed by its meaning in Vietnamese: for a child who is
+  /// stuck or asks again.
+  Future<void> sayWithHelp(String phraseId, {Map<String, String> vars = const {}}) =>
+      _play(utterance(phraseId, vars: vars, help: true));
 
   Future<void> sayGroup(String group, {Map<String, String> vars = const {}}) {
     final options = _phrases.values.where((p) => p.group == group).toList();
     if (options.isEmpty) throw ArgumentError.value(group, 'group', 'Không có nhóm câu này');
-    return _speak(options[_random.nextInt(options.length)], vars);
+    return _play(buildUtterance(options[_random.nextInt(options.length)], _names, vars, style: _style()));
   }
 
   /// What would be spoken for [phraseId], with names and [vars] filled in.
-  Utterance utterance(String phraseId, {Map<String, String> vars = const {}}) {
+  Utterance utterance(String phraseId, {Map<String, String> vars = const {}, bool help = false}) {
     final phrase = _phrases[phraseId];
     if (phrase == null) throw ArgumentError.value(phraseId, 'phraseId', 'Không có câu này');
-    return _build(phrase, vars);
+    return buildUtterance(phrase, _names, vars, style: _style(help: help));
   }
 
   /// Cuts the current phrase, including any parts not yet spoken.
@@ -70,10 +85,6 @@ class VoiceService {
     await _player?.stop();
     await _tts.stop();
   }
-
-  Utterance _build(Phrase phrase, Map<String, String> vars) => buildUtterance(phrase, _names, vars);
-
-  Future<void> _speak(Phrase phrase, Map<String, String> vars) => _play(_build(phrase, vars));
 
   /// The longest clip is ~3.5 s at speed 1.0 and takes 1/speed times as long
   /// when slowed (0.6 -> ~5.8 s); anything beyond that plus 2 s is a stuck player.

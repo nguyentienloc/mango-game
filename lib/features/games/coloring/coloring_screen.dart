@@ -14,6 +14,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import 'coloring_logic.dart';
 import 'coloring_palette_ui.dart';
@@ -38,7 +39,7 @@ class ColoringScreen extends ConsumerStatefulWidget {
   ConsumerState<ColoringScreen> createState() => _ColoringScreenState();
 }
 
-class _ColoringScreenState extends ConsumerState<ColoringScreen> {
+class _ColoringScreenState extends ConsumerState<ColoringScreen> with PromptHelp {
   late final FillBoard _board = FillBoard(widget.guided ? const {} : widget.saved);
   GuidedRound? _round;
   late String? _color = widget.guided ? null : coloringPalette.first.id;
@@ -69,7 +70,7 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         setState(() => _busy = false);
-        _guard(_sayAsk);
+        _guard(_ask);
       });
     }
   }
@@ -86,9 +87,14 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
     }
   }
 
-  Future<void> _sayAsk() {
+  Future<void> _ask() => askThenHelp('coloring_ask', say: _sayAsk, help: _sayAskWithHelp);
+
+  Future<void> _sayAsk() => _voice.say('coloring_ask', vars: _askVars);
+  Future<void> _sayAskWithHelp() => _voice.sayWithHelp('coloring_ask', vars: _askVars);
+
+  Map<String, String> get _askVars {
     final q = _round!.current;
-    return _voice.say('coloring_ask', vars: coloringAskVars(q.region, q.color));
+    return coloringAskVars(q.region, q.color);
   }
 
   /// Free mode keeps a changed picture when the child leaves without ✅. Runs while the
@@ -133,7 +139,7 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
     if (_busy) return;
     final token = ++_feedback;
     if (color == null) {
-      _voice.say('coloring_pick_color');
+      _voice.sayWithHelp('coloring_pick_color');
       return;
     }
     _guard(() => _guidedTap(region, color, token));
@@ -149,9 +155,10 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
       case GuidedTap.wrongColor:
         setState(() {}); // The hint may light up.
         await _voice.say(result == GuidedTap.wrongRegion ? 'coloring_wrong_region' : 'coloring_wrong_color');
-        if (mounted && token == _feedback) await _sayAsk();
+        if (mounted && token == _feedback) await (round.showHint ? _sayAskWithHelp() : _sayAsk());
         return;
       case GuidedTap.correct:
+        cancelHelp();
         setState(() {
           _board.fill(region.id, color);
           _busy = true;
@@ -169,7 +176,7 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
           round.next();
           _busy = false;
         });
-        await _sayAsk();
+        await _ask();
     }
   }
 
@@ -288,7 +295,7 @@ class _ColoringScreenState extends ConsumerState<ColoringScreen> {
                       GestureDetector(
                         key: const Key('coloring-elsa'),
                         onTap: () {
-                          if (!_busy && !_finishing) _sayAsk();
+                          if (!_busy && !_finishing) _sayAskWithHelp();
                         },
                         child: const CharacterView(id: 'elsa', size: 60),
                       ),

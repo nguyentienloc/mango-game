@@ -129,7 +129,15 @@ class MemoryRewardStore implements RewardStore {
 }
 
 class MemoryProfileStore implements ProfileStore {
-  MemoryProfileStore({this.show = false, this.speeds = const VoiceSpeeds()});
+  MemoryProfileStore({this.show = false, this.speeds = const VoiceSpeeds(), this.level = EnglishLevel.bilingual});
+
+  EnglishLevel level;
+
+  @override
+  Future<EnglishLevel> englishLevel() async => level;
+
+  @override
+  Future<void> setEnglishLevel(EnglishLevel value) async => level = value;
 
   bool show;
   VoiceSpeeds speeds;

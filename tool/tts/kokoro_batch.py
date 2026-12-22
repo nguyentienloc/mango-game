@@ -36,6 +36,11 @@ def closed(text: str) -> str:
     return text if re.search(r"[.!?…]$", text.strip()) else text.strip() + "."
 
 
+def named(text: str) -> str:
+    """The child's name is An, like Ann; on its own Kokoro reads it as the article "an" (uhn)."""
+    return re.sub(r"\bAn(?='s|[!,.?]|$)", "[An](/ˈæn/)", text)
+
+
 def level(audio):
     import numpy as np
 
@@ -67,7 +72,7 @@ def main(job_path: str) -> int:
     ok = True
     for i, item in enumerate(job["items"]):
         try:
-            chunks = [r.audio.numpy() for r in pipe(closed(item["text"]), voice=voice, speed=speed, split_pattern=None)]
+            chunks = [r.audio.numpy() for r in pipe(named(closed(item["text"])), voice=voice, speed=speed, split_pattern=None)]
             if not chunks:
                 raise RuntimeError("Kokoro không đọc được câu này")
             out = item["out"]

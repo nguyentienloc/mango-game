@@ -21,14 +21,15 @@ const _equalPerRound = 2;
 const _swappedPerRound = 2;
 
 enum CompareSign {
-  gt('>', 'lớn hơn'),
-  lt('<', 'bé hơn'),
-  eq('=', 'bằng');
+  gt('>', 'lớn hơn', 'is greater than'),
+  lt('<', 'bé hơn', 'is less than'),
+  eq('=', 'bằng', 'equals');
 
-  const CompareSign(this.symbol, this.word);
+  const CompareSign(this.symbol, this.word, this.wordEn);
 
   final String symbol;
   final String word;
+  final String wordEn;
 }
 
 /// Biggest number on a level: 0..10, 0..20, 0..99. Level 1 counts pictures 1..10.
@@ -84,6 +85,7 @@ class CompareQuestion implements PickQuestion {
 
   /// Shown under the numbers once answered, e.g. "3 bé hơn 5".
   String get sentence => '$left ${sign.word} $right';
+  String get sentenceEn => '$left ${sign.wordEn} $right';
 }
 
 /// A round of [compareRoundLength] questions for [level], none asked twice.

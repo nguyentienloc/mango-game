@@ -14,6 +14,7 @@ const requiredFiles = ['phrases', 'castle', 'characters', 'profile_defaults'];
 const requiredPhraseIds = {
   'greet_vi',
   'greet_en',
+  'vi_try_again',
   'letter_example',
   'trace_prompt',
   'game_balloon',
@@ -380,7 +381,7 @@ void _checkConversation(Map<String, dynamic> doc, Set<String> vocabIds, List<Str
     } else if (!seen.add(id as String)) {
       errors.add('$where: id "$id" bị trùng');
     }
-    for (final field in ['question', 'model']) {
+    for (final field in ['question', 'question_vi', 'model']) {
       if (!_nonEmpty(item[field])) errors.add('$where: thiếu "$field"');
     }
     final image = item['image'];
@@ -593,6 +594,7 @@ void _checkPhrases(Map<String, dynamic> doc, List<String> errors) {
       if (item['lang'] != 'en' && item['lang'] != 'vi') errors.add('$where: "lang" phải là "en" hoặc "vi"');
       if (!_nonEmpty(item['text'])) errors.add('$where: thiếu "text"');
     }
+    _checkEnglish(item, where, errors);
     final group = item['group'];
     if (!_nonEmpty(group)) {
       errors.add('$where: thiếu "group"');
@@ -607,6 +609,29 @@ void _checkPhrases(Map<String, dynamic> doc, List<String> errors) {
     if (!groups.contains(group)) errors.add('phrases.json: thiếu nhóm câu "$group"');
   }
 }
+
+/// The optional English version ("en": a text or a list of texts) and Vietnamese meaning
+/// ("help": parts) of a phrase.
+void _checkEnglish(Map<String, dynamic> item, String where, List<String> errors) {
+  final en = item['en'];
+  if (en != null) {
+    final texts = en is List ? en : [en];
+    if (texts.isEmpty || !texts.every(_nonEmpty)) {
+      errors.add('$where: "en" phải là câu hoặc danh sách câu tiếng Anh');
+    } else if (texts.any((t) => _vietnamese.hasMatch(t as String) || t.contains('_vi}') || t.contains('{Vi}'))) {
+      errors.add('$where: "en" còn tiếng Việt');
+    }
+  }
+  final help = item['help'];
+  if (help != null) {
+    final ok = help is List &&
+        help.isNotEmpty &&
+        help.every((p) => p is Map<String, dynamic> && (p['lang'] == 'en' || p['lang'] == 'vi') && _nonEmpty(p['text']));
+    if (!ok) errors.add('$where: "help" phải là danh sách {"lang", "text"}');
+  }
+}
+
+final _vietnamese = RegExp('[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]', caseSensitive: false);
 
 Set<String> _checkCastle(Map<String, dynamic> doc, List<String> errors) {
   final friends = <String>{};

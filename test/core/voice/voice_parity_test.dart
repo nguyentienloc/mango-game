@@ -5,6 +5,7 @@ import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
 import 'package:xoai_castle/core/content/vocab.dart';
 import 'package:xoai_castle/core/profile/names.dart';
+import 'package:xoai_castle/core/profile/profile_store.dart';
 import 'package:xoai_castle/core/voice/clip_library.dart';
 import 'package:xoai_castle/core/voice/utterances.dart';
 import 'package:xoai_castle/core/voice/voice_service.dart';
@@ -20,7 +21,8 @@ import '../../support/fakes.dart';
 /// the same keys: every call the screens make has to find its pre-generated clip.
 /// Clips bake in the default names from profile_defaults.json.
 void main() {
-  test('every part of every utterance the screens ask for plays a pre-generated clip, never TTS', () async {
+  for (final level in EnglishLevel.values) {
+  test('$level: every part of every utterance the screens ask for plays a pre-generated clip, never TTS', () async {
     final content = await ContentRepository(FileContentSource('content')).load();
     final defaults = content.profileDefaults;
     final clips = ClipLibrary.parse(File('content/audio/index.json').readAsStringSync());
@@ -32,6 +34,7 @@ void main() {
       names: Names(en: defaults.nameEn, vi: defaults.nameVi),
       clips: clips,
       player: player,
+      englishLevel: level,
     );
 
     final missing = <String>[];
@@ -40,6 +43,9 @@ void main() {
       final parts = voice.utterance(phraseId, vars: vars).parts.length;
       expected += parts;
       final spokenBefore = tts.spoken.length;
+      for (final part in voice.utterance(phraseId, vars: vars, help: true).parts) {
+        if (clips.assetFor(part) == null) missing.add(part.key);
+      }
       await voice.say(phraseId, vars: vars);
       if (player.played.length != expected || tts.spoken.length != spokenBefore) {
         expected = player.played.length;
@@ -191,4 +197,5 @@ void main() {
     expect(tts.spoken, isEmpty);
     expect(player.played, isNotEmpty);
   });
+  }
 }

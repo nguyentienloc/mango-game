@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xoai_castle/core/content/content_repository.dart';
 import 'package:xoai_castle/core/content/file_content_source.dart';
+import 'package:xoai_castle/core/content/models.dart';
 import 'package:xoai_castle/core/profile/names.dart';
 import 'package:xoai_castle/core/voice/utterance.dart';
 import 'package:xoai_castle/core/voice/utterances.dart';
@@ -15,7 +16,8 @@ void main() {
   test('every part of every fixed, vocabulary, trace, balloon, Vietnamese-letter, number-tracing, tone-mark, compare, memory and coloring utterance has a generated clip', () async {
     final content = await ContentRepository(FileContentSource('content')).load();
     final defaults = content.profileDefaults;
-    final planned = enumerateUtterances(content, Names(en: defaults.nameEn, vi: defaults.nameVi));
+    final names = Names(en: defaults.nameEn, vi: defaults.nameVi);
+    final planned = enumerateUtterances(content, names, styles: const [SpeechStyle.bilingual]);
     final clips = (jsonDecode(File('content/audio/index.json').readAsStringSync())['clips'] as Map).cast<String, String>();
 
     bool hasPart(UtterancePart part) {
@@ -24,7 +26,8 @@ void main() {
     }
 
     final missing = {
-      for (final p in planned)
+      // In every style: bilingual, English, and English with Vietnamese help.
+      for (final p in enumerateUtterances(content, names))
         for (final part in p.utterance.parts)
           if (!hasPart(part)) part.key,
     };
@@ -52,7 +55,8 @@ void main() {
     final defaults = content.profileDefaults;
     final planned = enumerateUtterances(content, Names(en: defaults.nameEn, vi: defaults.nameVi));
     final numbers = planned.where((p) => p.kind == UtteranceKind.numbers).toList();
-    expect(numbers, hasLength(1000));
+    // Bilingual, English, and English with help.
+    expect(numbers, hasLength(3000));
     final clips = (jsonDecode(File('content/audio/index.json').readAsStringSync())['clips'] as Map).cast<String, String>();
     final missing = [
       for (final p in numbers)

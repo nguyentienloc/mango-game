@@ -33,5 +33,10 @@ String renderTemplate(String template, Names names, Map<String, String> vars) {
 
 /// The ONE place a phrase becomes what is spoken. Both the runtime (VoiceService)
 /// and the clip generator (enumerateUtterances) use it, so their keys always match.
-Utterance buildUtterance(Phrase phrase, Names names, Map<String, String> vars) =>
-    Utterance([for (final p in phrase.allParts) UtterancePart(p.lang, renderTemplate(p.text, names, vars))]);
+Utterance buildUtterance(
+  Phrase phrase,
+  Names names,
+  Map<String, String> vars, {
+  SpeechStyle style = SpeechStyle.bilingual,
+}) =>
+    Utterance([for (final p in phrase.partsFor(style)) UtterancePart(p.lang, renderTemplate(p.text, names, vars))]);

@@ -1,4 +1,4 @@
-# 🌍 Chuyển dần sang tiếng Anh — Kế hoạch (chờ duyệt)
+# 🌍 Chuyển dần sang tiếng Anh — Kế hoạch (mức 3 làm trong v1.4.0)
 
 **Mục tiêu:** Elsa nói tiếng Anh nhiều dần, cuối cùng hoàn toàn bằng tiếng Anh, mà Xoài vẫn luôn hiểu phải làm gì.
 
@@ -18,6 +18,8 @@
 1. **v1.4.0 — mức 1 và 2.** Mỗi câu trong `phrases.json` có thêm phần tiếng Anh; bộ chọn câu theo mức nằm trong `VoiceService`/`buildUtterance` (một chỗ, các trò không phải sửa); cài đặt lưu DB; số tiếng Anh 100–999; tạo giọng Kokoro.
 2. **v1.5.0 — mức 3.** Trợ giúp tiếng Việt khi sai lần 2, im 8 giây hoặc chạm Elsa, cho mọi trò.
 3. **v1.6.0 — mức 4.** Gợi ý bằng hình ở mọi trò; thêm truyện và bài hát tiếng Anh; so sánh và nói chuyện bằng tiếng Anh hoàn toàn.
+
+**Cập nhật 22/12:** bố Xoài chọn làm thẳng mức 3. v1.4.0 có mức 1 và mức 3 (công tắc trong 🔒, mặc định mức 3); bỏ qua mức 2. Còn lại: mức 4.
 
 ## Khi nào nâng mức
 Khi bé làm đúng ngay lần đầu khoảng 8/10 câu mà không cần nghe phần tiếng Việt, trong khoảng một tuần. Thấy bé nản thì hạ lại một mức.

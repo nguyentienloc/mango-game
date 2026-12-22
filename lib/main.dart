@@ -25,6 +25,7 @@ Future<void> main() async {
   final profileStore = DriftProfileStore(db);
   final names = await profileStore.loadNames(content.profileDefaults);
   final speeds = await profileStore.voiceSpeeds();
+  final englishLevel = await profileStore.englishLevel();
   final clips = await ClipLibrary.load(AssetContentSource());
   ClipPlayer? player;
   try {
@@ -42,7 +43,15 @@ Future<void> main() async {
         databaseProvider.overrideWithValue(db),
         namesProvider.overrideWithValue(names),
         voiceProvider.overrideWithValue(
-          VoiceService(tts: tts, phrases: content.phrases, names: names, clips: clips, player: player, speeds: speeds),
+          VoiceService(
+            tts: tts,
+            phrases: content.phrases,
+            names: names,
+            clips: clips,
+            player: player,
+            speeds: speeds,
+            englishLevel: englishLevel,
+          ),
         ),
         appVersionProvider.overrideWithValue(info.version),
         missingVoicesProvider.overrideWithValue(tts.missingLocales),

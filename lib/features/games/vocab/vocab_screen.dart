@@ -13,6 +13,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import '../pick_session.dart';
 import 'picture_grid.dart';
@@ -25,7 +26,7 @@ class VocabScreen extends ConsumerStatefulWidget {
   ConsumerState<VocabScreen> createState() => _VocabScreenState();
 }
 
-class _VocabScreenState extends ConsumerState<VocabScreen> {
+class _VocabScreenState extends ConsumerState<VocabScreen> with PromptHelp {
   PickSession<VocabQuestion>? _session;
   Map<String, ItemStat> _stats = {};
   late final DateTime _startedAt;
@@ -85,8 +86,10 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
 
   Future<void> _ask() async {
     setState(() => _busy = false);
-    await _voice.say('vocab_prompt', vars: _vars);
+    await askThenHelp('vocab_prompt', say: () => _voice.say('vocab_prompt', vars: _vars), help: _sayPromptWithHelp);
   }
+
+  Future<void> _sayPromptWithHelp() => _voice.sayWithHelp('vocab_prompt', vars: _vars);
 
   void _onTap(String id) {
     if (_busy) return;
@@ -111,6 +114,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
     }
     if (result != TapResult.correct) return;
 
+    cancelHelp();
     final q = session.current;
     setState(() {
       _busy = true;
@@ -188,7 +192,7 @@ class _VocabScreenState extends ConsumerState<VocabScreen> {
               ),
               GestureDetector(
                 onTap: () {
-                  if (!_busy) _voice.say('vocab_prompt', vars: _vars);
+                  if (!_busy) _sayPromptWithHelp();
                 },
                 child: const CharacterView(id: 'elsa', size: 110),
               ),

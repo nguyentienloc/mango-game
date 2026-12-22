@@ -15,6 +15,7 @@ import '../../../shared/big_button.dart';
 import '../../../shared/character_view.dart';
 import '../../../shared/counter_pill.dart';
 import '../../../shared/noel_background.dart';
+import '../../../shared/prompt_help.dart';
 import '../../reward/reward_screen.dart';
 import 'memory_card_view.dart';
 import 'memory_logic.dart';
@@ -32,7 +33,7 @@ class MemoryScreen extends ConsumerStatefulWidget {
   ConsumerState<MemoryScreen> createState() => _MemoryScreenState();
 }
 
-class _MemoryScreenState extends ConsumerState<MemoryScreen> {
+class _MemoryScreenState extends ConsumerState<MemoryScreen> with PromptHelp {
   MemoryBoard? _board;
   int _level = 1;
   late final DateTime _startedAt;
@@ -90,7 +91,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
       _board = MemoryBoard(deck);
       _busy = false;
     });
-    await _voice.say(_promptId);
+    await askThenHelp(_promptId, say: () => _voice.say(_promptId), help: () => _voice.sayWithHelp(_promptId));
   }
 
   Future<void> _sayWord(int i) => _voice.say(memoryWordPhraseId, vars: memoryWordVars(_board!.cards[i].item));
@@ -131,6 +132,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
   }
 
   Future<void> _finish() async {
+    cancelHelp();
     setState(() => _finishing = true);
     final board = _board!;
     final now = ref.read(clockProvider)();
@@ -197,7 +199,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
                     GestureDetector(
                       key: const Key('memory-elsa'),
                       onTap: () {
-                        if (!_finishing) _voice.say(_promptId);
+                        if (!_finishing) _voice.sayWithHelp(_promptId);
                       },
                       child: const CharacterView(id: 'elsa', size: 100),
                     ),
